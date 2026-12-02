@@ -1,6 +1,6 @@
 import { requireToken } from './session.js'
 
-const DEFAULT_API_BASE = 'https://iconsearch.info'
+const DEFAULT_API_BASE = 'https://www.iconsearch.info'
 const MAX_JSON_BYTES = 2 * 1024 * 1024
 const REQUEST_TIMEOUT_MS = 15_000
 
@@ -47,6 +47,8 @@ export function getApiBase() {
     throw new Error('ICONSEARCH_API_BASE must use HTTPS unless it targets a loopback address.')
   }
   if (url.username || url.password) throw new Error('ICONSEARCH_API_BASE must not contain credentials.')
+  // Existing configurations may use the bare domain, which redirects API requests.
+  if (url.origin === 'https://iconsearch.info') url.hostname = 'www.iconsearch.info'
   return url.toString().replace(/\/$/, '')
 }
 

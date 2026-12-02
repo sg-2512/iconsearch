@@ -5,7 +5,28 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+import { getApiBase } from './api-client.js'
 import { createIconSearchServer } from './index.js'
+
+test('uses the direct production API host for default and legacy configurations', (t) => {
+  const previousBase = process.env.ICONSEARCH_API_BASE
+  t.after(() => {
+    if (previousBase === undefined) delete process.env.ICONSEARCH_API_BASE
+    else process.env.ICONSEARCH_API_BASE = previousBase
+  })
+
+  delete process.env.ICONSEARCH_API_BASE
+  assert.equal(getApiBase(), 'https://www.iconsearch.info')
+
+  process.env.ICONSEARCH_API_BASE = 'https://iconsearch.info/'
+  assert.equal(getApiBase(), 'https://www.iconsearch.info')
+
+  process.env.ICONSEARCH_API_BASE = 'http://localhost:3000/'
+  assert.equal(getApiBase(), 'http://localhost:3000')
+
+  process.env.ICONSEARCH_API_BASE = 'https://self-hosted.example/icons/'
+  assert.equal(getApiBase(), 'https://self-hosted.example/icons')
+})
 
 test('advertises the complete project-aware workflow with safe annotations', async (t) => {
   const server = createIconSearchServer()
