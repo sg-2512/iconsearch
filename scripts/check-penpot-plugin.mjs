@@ -7,8 +7,8 @@ const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const rootDirectory = path.resolve(scriptDirectory, "..");
 const sourceDirectory = path.join(rootDirectory, "penpot-plugin");
 const publicDirectory = path.join(rootDirectory, "public", "penpot");
-const productionUiUrl = "https://iconsearch.info/penpot/index.html";
-const localUiUrl = "http://localhost:3000/penpot/index.html";
+const productionUiUrl = "https://www.iconsearch.info/penpot/index.html";
+const localUiUrl = "http://localhost:3000/penpot/dev/index.html";
 
 const readText = (directory, fileName) =>
   readFile(path.join(directory, fileName), "utf8");
@@ -43,6 +43,10 @@ assert.equal(localManifest.code, "code.local.js");
 assert.equal(sourceCode, publicCode, "public/penpot/code.js is out of sync.");
 assert.equal(sourceUi, publicUi, "public/penpot/index.html is out of sync.");
 assert.ok(sourceCode.includes(productionUiUrl), "Production code must open the HTTPS UI.");
+assert.ok(
+  sourceUi.includes(`const API_BASE = "${new URL(productionUiUrl).origin}";`),
+  "Penpot API requests must use the canonical host to avoid preflight redirects.",
+);
 assert.ok(!sourceCode.includes("http://localhost"), "Production code must not use localhost.");
 assert.ok(localCode.includes(localUiUrl), "Local code must open the local UI.");
 assert.ok(!localCode.includes(productionUiUrl), "Local code must not open the production UI.");

@@ -6,8 +6,8 @@ const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const rootDirectory = path.resolve(scriptDirectory, "..");
 const sourceDirectory = path.join(rootDirectory, "penpot-plugin");
 const publicDirectory = path.join(rootDirectory, "public", "penpot");
-const productionUiUrl = "https://iconsearch.info/penpot/index.html";
-const localUiUrl = "http://localhost:3000/penpot/index.html";
+const productionUiUrl = "https://www.iconsearch.info/penpot/index.html";
+const localUiUrl = "http://localhost:3000/penpot/dev/index.html";
 
 await mkdir(publicDirectory, { recursive: true });
 

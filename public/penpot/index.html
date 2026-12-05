@@ -310,6 +310,24 @@
     text-align: center;
     padding: 30px;
   }
+  .loading-state {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .loading-state::before {
+    content: "";
+    width: 12px;
+    height: 12px;
+    border: 2px solid #313244;
+    border-top-color: #60a5fa;
+    border-radius: 50%;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .loading-state::before { animation: loading-spin .75s linear infinite; }
+  }
+  @keyframes loading-spin { to { transform: rotate(360deg); } }
 
   .status-bar {
     padding: 5px 10px;
@@ -432,20 +450,20 @@
         </select>
       </div>
       <div class="footer-row">
-        <button id="insertBtn" type="button" class="btn-primary insert-button">Insert into Penpot</button>
-        <button id="copyBtn" type="button" class="btn-secondary copy-button">Copy</button>
+        <button id="insertBtn" type="button" class="btn-primary insert-button" disabled>Insert into Penpot</button>
+        <button id="copyBtn" type="button" class="btn-secondary copy-button" disabled>Copy</button>
       </div>
     </div>
   </div>
 
   <div class="status-bar">
-    <span id="statusText">Ready</span>
+    <span id="statusText" role="status">Ready</span>
     <span id="resultCount">0 icons</span>
   </div>
 </div>
 
 <script>
-const API_BASE = "https://iconsearch.info";
+const API_BASE = "https://www.iconsearch.info";
 const PRODUCT = "penpot";
 const MAX_RESPONSE_LENGTH = 1_000_000;
 const MAX_POLL_ATTEMPTS = 60;
@@ -511,8 +529,6 @@ const elements = {
   toast: document.getElementById("toast"),
   customColorPicker: document.getElementById("customColorPicker")
 };
-
-boot();
 
 function boot() {
   bindEvents();
@@ -674,12 +690,15 @@ async function pollAuthStatus(controller) {
 function signOut() {
   stopAuthPolling();
   if (searchController) searchController.abort();
+  searchController = null;
+  isFetchingPage = false;
   token = "";
   pendingCode = "";
   icons = [];
   selectedIcon = null;
   elements.resultsGrid.replaceChildren();
-  elements.previewBox.replaceChildren();
+  elements.resultsGrid.removeAttribute("aria-busy");
+  updatePreview();
   elements.resultCount.textContent = "0 icons";
   clearStoredToken();
   setAuthMessage("", false, true);
@@ -779,20 +798,30 @@ async function search(isNewSearch = true) {
   if (isNewSearch) {
     if (searchController) searchController.abort();
     searchController = new AbortController();
-    currentPage = 1;
     icons = [];
-    elements.resultsGrid.replaceChildren();
-    elements.statusText.textContent = "Searching...";
+    totalCount = 0;
+    selectedIcon = null;
+    elements.resultCount.textContent = "";
+    updatePreview();
   } else if (!searchController || searchController.signal.aborted) {
     searchController = new AbortController();
   }
 
   const controller = searchController;
+  const page = isNewSearch ? 1 : currentPage + 1;
+  const loadingMessage = isNewSearch ? "Loading icons…" : "Loading more icons…";
+  const loading = createGridMessage(loadingMessage);
+  loading.classList.add("loading-state");
+  elements.statusText.textContent = loadingMessage;
+  elements.resultsGrid.setAttribute("aria-busy", "true");
+  if (isNewSearch) elements.resultsGrid.replaceChildren(loading);
+  else elements.resultsGrid.appendChild(loading);
+
   const q = elements.searchInput.value.trim().slice(0, 100);
   const lib = elements.librarySelect.value;
   const style = elements.styleSelect.value;
 
-  let url = API_BASE + "/api/extension/icon-search?limit=80&page=" + currentPage + "&legalOnly=1&sort=" + (q ? "relevance" : "popular");
+  let url = API_BASE + "/api/extension/icon-search?limit=80&page=" + page + "&legalOnly=1&sort=" + (q ? "relevance" : "popular");
   if (q) url += "&q=" + encodeURIComponent(q);
   if (lib !== "all") url += "&lib=" + encodeURIComponent(lib);
   if (style !== "all") url += "&style=" + encodeURIComponent(style);
@@ -808,9 +837,11 @@ async function search(isNewSearch = true) {
       signal: controller.signal
     });
     const data = await readJsonResponse(res, "Icon search");
+    if (controller.signal.aborted) return;
     if (res.status === 401 || res.status === 403) {
       signOut();
-      throw new Error("Your session expired. Please connect again.");
+      setAuthMessage("Your session expired. Please connect again.", true, true);
+      return;
     }
     if (!res.ok) throw new Error(data.error || "Search failed.");
 
@@ -828,23 +859,34 @@ async function search(isNewSearch = true) {
     }
 
     autoDiscoverLibraries(newIcons);
+    currentPage = page;
     elements.resultCount.textContent = totalCount.toLocaleString() + " icons";
-    elements.statusText.textContent = "Ready";
-
     renderGridBatch(newIcons, isNewSearch);
+    elements.statusText.textContent = icons.length ? "Ready" : "No icons found.";
   } catch (err) {
-    if (err && err.name === "AbortError") return;
-    elements.statusText.textContent = err.message || "Error loading icons.";
+    if (controller.signal.aborted) return;
+    const message = err instanceof TypeError ? "Couldn’t load icons. Try searching again." : err.message || "Error loading icons.";
+    elements.statusText.textContent = message;
+    if (isNewSearch) elements.resultsGrid.replaceChildren(createGridMessage(message));
   } finally {
-    if (controller === searchController) isFetchingPage = false;
+    loading.remove();
+    if (controller === searchController) {
+      isFetchingPage = false;
+      elements.resultsGrid.removeAttribute("aria-busy");
+    }
   }
 }
 
 async function loadNextPage() {
   if (isFetchingPage) return;
-  currentPage++;
-  elements.statusText.textContent = "Loading page " + currentPage + "...";
   await search(false);
+}
+
+function createGridMessage(message) {
+  const element = document.createElement("p");
+  element.className = "empty-state";
+  element.textContent = message;
+  return element;
 }
 
 function autoDiscoverLibraries(items) {
@@ -886,10 +928,7 @@ function renderGridBatch(newItems, isNewSearch) {
   }
 
   if (icons.length === 0) {
-    const emptyState = document.createElement("p");
-    emptyState.className = "empty-state";
-    emptyState.textContent = "No icons found.";
-    elements.resultsGrid.replaceChildren(emptyState);
+    elements.resultsGrid.replaceChildren(createGridMessage("No icons found."));
     selectedIcon = null;
     updatePreview();
     return;
@@ -910,12 +949,7 @@ function renderGridBatch(newItems, isNewSearch) {
 
     const thumb = document.createElement("div");
     thumb.className = "icon-thumb";
-    const image = document.createElement("img");
-    image.src = icon.svgUrl;
-    image.alt = "";
-    image.loading = "lazy";
-    image.referrerPolicy = "no-referrer";
-    thumb.appendChild(image);
+    renderPreviewImage(thumb, icon, true);
 
     const title = document.createElement("div");
     title.className = "icon-title";
@@ -949,21 +983,45 @@ function renderGridBatch(newItems, isNewSearch) {
 }
 
 async function updatePreview() {
-  if (!selectedIcon) {
-    elements.previewBox.replaceChildren();
+  const icon = selectedIcon;
+  const preview = elements.previewBox;
+  elements.insertBtn.disabled = !icon || insertionInProgress;
+  elements.copyBtn.disabled = !icon || insertionInProgress;
+  if (!icon) {
+    preview.replaceChildren();
     return;
   }
   try {
-    const svgText = await fetchSvg(selectedIcon);
-    const styled = styleSvg(svgText, currentColor, parseInt(elements.sizeSelect.value, 10) || 24);
-    renderSvgPreview(styled);
-  } catch (e) {
-    const image = document.createElement("img");
-    image.src = selectedIcon.svgUrl;
-    image.alt = selectedIcon.displayName;
-    image.referrerPolicy = "no-referrer";
-    elements.previewBox.replaceChildren(image);
+    const svgText = await fetchSvg(icon);
+    if (selectedIcon === icon) renderStyledPreview(preview, svgText);
+  } catch {
+    if (selectedIcon === icon) renderPreviewImage(preview, icon);
   }
+}
+
+function renderPreviewImage(container, icon, lazy = false) {
+  const image = document.createElement("img");
+  image.alt = lazy ? "" : icon.displayName;
+  if (lazy) image.loading = "lazy";
+  image.referrerPolicy = "no-referrer";
+  image.addEventListener("error", async () => {
+    if (image.parentNode !== container || !container.isConnected) return;
+    const fallback = document.createElement("span");
+    fallback.textContent = "–";
+    fallback.title = "Preview unavailable";
+    fallback.setAttribute("aria-label", "Preview unavailable");
+    container.replaceChildren(fallback);
+    try {
+      const svgText = await fetchSvg(icon);
+      if (fallback.parentNode !== container || !container.isConnected) return;
+      if (lazy) container.replaceChildren(document.importNode(parseSvg(svgText), true));
+      else if (selectedIcon === icon) renderStyledPreview(container, svgText);
+    } catch {
+      // Keep the fallback if the SVG cannot be loaded or validated.
+    }
+  }, { once: true });
+  container.replaceChildren(image);
+  image.src = icon.svgUrl;
 }
 
 async function doInsert(isCopy) {
@@ -1008,20 +1066,33 @@ async function doInsert(isCopy) {
     showToast("Error: " + (err.message || "Action failed"));
   } finally {
     insertionInProgress = false;
-    elements.insertBtn.disabled = false;
-    elements.copyBtn.disabled = false;
+    elements.insertBtn.disabled = !selectedIcon;
+    elements.copyBtn.disabled = !selectedIcon;
   }
 }
 
-const svgCache = {};
+const svgCache = new Map();
 async function fetchSvg(icon) {
-  if (svgCache[icon.id]) return svgCache[icon.id];
   const safeUrl = normalizeIconUrl(icon.svgUrl);
   if (!safeUrl) throw new Error("The icon URL is not allowed.");
-  const res = await fetch(safeUrl, {
+  if (!svgCache.has(safeUrl)) {
+    svgCache.set(safeUrl, downloadSvg(safeUrl).catch(error => {
+      svgCache.delete(safeUrl);
+      throw error;
+    }));
+  }
+  return svgCache.get(safeUrl);
+}
+
+async function downloadSvg(safeUrl) {
+  const options = {
     headers: { "accept": "image/svg+xml,text/plain;q=0.8" },
     referrerPolicy: "no-referrer"
-  });
+  };
+  let res = await fetch(safeUrl, options).catch(() => null);
+  if (!res || res.status === 404 || res.status >= 500) {
+    res = await fetch(safeUrl, { ...options, cache: "reload" });
+  }
   if (!res.ok) throw new Error("Could not download this icon.");
   if (!normalizeIconUrl(res.url || safeUrl)) {
     throw new Error("The icon download was redirected to an untrusted host.");
@@ -1030,9 +1101,7 @@ async function fetchSvg(icon) {
   if (declaredLength > MAX_RESPONSE_LENGTH) throw new Error("The icon file is too large.");
   const text = await res.text();
   if (text.length > MAX_RESPONSE_LENGTH) throw new Error("The icon file is too large.");
-  const sanitized = sanitizeSvg(text);
-  svgCache[icon.id] = sanitized;
-  return sanitized;
+  return sanitizeSvg(text);
 }
 
 function styleSvg(svgText, color, size) {
@@ -1124,9 +1193,10 @@ function parseSvg(svgText) {
   return svg;
 }
 
-function renderSvgPreview(svgText) {
-  const svg = parseSvg(svgText);
-  elements.previewBox.replaceChildren(document.importNode(svg, true));
+function renderStyledPreview(container, svgText) {
+  const size = parseInt(elements.sizeSelect.value, 10) || 24;
+  const svg = parseSvg(styleSvg(svgText, currentColor, size));
+  container.replaceChildren(document.importNode(svg, true));
 }
 
 function normalizeIconUrl(value) {
@@ -1134,6 +1204,7 @@ function normalizeIconUrl(value) {
   try {
     const url = new URL(value, API_BASE);
     if (url.protocol !== "https:" || !ALLOWED_ICON_HOSTS.has(url.hostname.toLowerCase())) return "";
+    if (url.hostname === "iconsearch.info") url.hostname = new URL(API_BASE).hostname;
     url.username = "";
     url.password = "";
     url.hash = "";
@@ -1182,6 +1253,8 @@ function debounce(fn, ms) {
   let t;
   return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };
 }
+
+boot();
 </script>
 </body>
 </html>

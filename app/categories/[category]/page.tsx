@@ -16,7 +16,7 @@ import {
 import CategoryClient from './CategoryClient'
 
 interface CategoryPageProps {
-  params: Promise<{ category: string }> | { category: string }
+  params: Promise<{ category: string }>
 }
 
 export async function generateStaticParams() {

@@ -38,6 +38,15 @@ const nextConfig: NextConfig = {
           source: "/sitemap.xml",
           destination: "/api/sitemap-index",
         },
+        ...(process.env.NODE_ENV === "development"
+          ? [
+              // Penpot expects the install URL to end in /manifest.json.
+              { source: "/penpot/:build(local|dev)/manifest.json", destination: "/penpot/manifest.local.json" },
+              { source: "/penpot/:build(local|dev)/code.local.js", destination: "/penpot/code.local.js" },
+              { source: "/penpot/:build(local|dev)/icon.png", destination: "/penpot/icon.png" },
+              { source: "/penpot/dev/index.html", destination: "/penpot/index.html" },
+            ]
+          : []),
       ],
       afterFiles: [],
       fallback: [],
@@ -153,11 +162,14 @@ const nextConfig: NextConfig = {
             key: "Permissions-Policy",
             value: "camera=(), microphone=(), geolocation=()",
           },
-          { key: "Cache-Control", value: "public, max-age=300, must-revalidate" },
+          {
+            key: "Cache-Control",
+            value: process.env.NODE_ENV === "development" ? "no-store" : "public, max-age=300, must-revalidate",
+          },
         ],
       },
       {
-        source: "/penpot/index.html",
+        source: "/penpot/:build(dev)?/index.html",
         headers: [
           {
             key: "Content-Security-Policy",
