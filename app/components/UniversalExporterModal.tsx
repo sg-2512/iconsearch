@@ -187,6 +187,7 @@ export default function UniversalExporterModal({
       if (icon) {
         trackExport({
           format: activeTab,
+          method: 'copy',
           iconCount: 1,
           libraries: icon.library,
           iconNames: icon.name,
@@ -212,6 +213,7 @@ export default function UniversalExporterModal({
 
       trackExport({
         format: 'png',
+        method: 'download',
         iconCount: 1,
         libraries: icon.library,
         iconNames: icon.name,
@@ -237,6 +239,7 @@ export default function UniversalExporterModal({
 
     trackExport({
       format: 'svg',
+      method: 'download',
       iconCount: 1,
       libraries: icon.library,
       iconNames: icon.name,

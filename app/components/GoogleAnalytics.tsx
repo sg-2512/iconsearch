@@ -1,58 +1,32 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
+import { usePathname } from 'next/navigation'
+import { startGoogleAnalytics } from '../../lib/google-analytics'
 
-declare global {
-  interface Window {
-    dataLayer: unknown[]
-    gtag?: (...args: unknown[]) => void
-  }
-}
+export default function GoogleAnalytics() {
+  const pathname = usePathname()
+  const previousPath = useRef<string | null>(null)
 
-export default function GoogleAnalytics({ gaId }: { gaId: string }) {
   useEffect(() => {
-    // 1. Initialize dataLayer & gtag immediately to capture any early events in memory without error
-    window.dataLayer = window.dataLayer || []
-    if (!window.gtag) {
-      window.gtag = function gtag(...args: unknown[]) {
-        window.dataLayer.push(args)
-      }
-      window.gtag('js', new Date())
-      window.gtag('config', gaId)
+    if (!pathname || previousPath.current === pathname) return
+
+    let previous = previousPath.current
+    if (!previous && document.referrer) {
+      const referrer = new URL(document.referrer)
+      if (referrer.origin === window.location.origin) previous = referrer.pathname
     }
+    previousPath.current = pathname
 
-    let loaded = false
-    const loadGtag = () => {
-      if (loaded || document.getElementById('google-analytics-script')) return
-      loaded = true
-      cleanup()
+    const gtag = startGoogleAnalytics()
+    const article = pathname.match(/^\/blog\/([^/]+)$/)?.[1]
+    const previousArticle = previous?.match(/^\/blog\/([^/]+)$/)?.[1]
 
-      const script = document.createElement('script')
-      script.id = 'google-analytics-script'
-      script.async = true
-      script.src = `https://www.googletagmanager.com/gtag/js?id=${gaId}`
-      document.head.appendChild(script)
+    if (article) gtag?.('event', 'blog_article_view', { article_slug: article })
+    if (previousArticle && /^\/(?:icons(?:\/|$)|icon-search$|free-svg-icons$|categories(?:\/|$))/.test(pathname)) {
+      gtag?.('event', 'blog_catalog_continue', { article_slug: previousArticle, catalog_path: pathname })
     }
-
-    const events = ['scroll', 'touchstart', 'pointerdown', 'mousemove', 'keydown', 'click']
-    const options: AddEventListenerOptions = { passive: true, once: true }
-
-    events.forEach((event) => window.addEventListener(event, loadGtag, options))
-
-    const handleVisibility = () => {
-      if (document.visibilityState === 'hidden') {
-        loadGtag()
-      }
-    }
-    document.addEventListener('visibilitychange', handleVisibility, { once: true })
-
-    function cleanup() {
-      events.forEach((event) => window.removeEventListener(event, loadGtag))
-      document.removeEventListener('visibilitychange', handleVisibility)
-    }
-
-    return cleanup
-  }, [gaId])
+  }, [pathname])
 
   return null
 }

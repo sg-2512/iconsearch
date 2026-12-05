@@ -8,6 +8,7 @@
  */
 
 import { createClient, isSupabaseConfigured } from './supabase'
+import { startGoogleAnalytics } from './google-analytics'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -26,6 +27,7 @@ export interface SearchEvent {
 export interface ExportEvent {
   /** 'zip' | 'json' | 'react' | 'vue' | 'tailwind' | 'csv' */
   format: string
+  method?: 'copy' | 'download'
   iconCount: number
   /** Comma-separated list of libraries present in the export */
   libraries: string
@@ -45,11 +47,6 @@ export interface CartImportEvent {
   libraries: string
 }
 
-type GtagWindow = Window & {
-  dataLayer?: unknown[]
-  gtag?: (...args: unknown[]) => void
-}
-
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -57,17 +54,23 @@ type GtagWindow = Window & {
 /** Queue a GA event even if the external script is still loading. */
 function fireGtagEvent(eventName: string, params: Record<string, unknown>) {
   try {
-    if (typeof window === 'undefined') return
-
-    const analyticsWindow = window as GtagWindow
-    analyticsWindow.dataLayer = analyticsWindow.dataLayer || []
-    analyticsWindow.gtag = analyticsWindow.gtag || ((...args: unknown[]) => {
-      analyticsWindow.dataLayer?.push(args)
-    })
-    analyticsWindow.gtag('event', eventName, params)
+    startGoogleAnalytics()?.('event', eventName, params)
   } catch {
     // silently swallow — analytics should never break the app
   }
+}
+
+export function trackIconUse(method: 'copy' | 'download', format: string, library: string, count = 1) {
+  fireGtagEvent('icon_use', {
+    method,
+    export_format: format,
+    library,
+    icon_count: count,
+  })
+}
+
+export function trackCatalogSearch(surface: 'collection' | 'keyword_landing', resultCount: number) {
+  fireGtagEvent('icon_search', { surface, result_count: resultCount })
 }
 
 /** Get a stable anonymous session ID (persisted in localStorage). */
@@ -164,6 +167,7 @@ export async function trackExport(event: ExportEvent) {
     library_count: libraries.length,
     primary_library: libraries[0] || 'unknown',
   })
+  if (event.method) trackIconUse(event.method, event.format, libraries[0] || 'unknown', event.iconCount)
 
   // Supabase
   if (isSupabaseConfigured()) {

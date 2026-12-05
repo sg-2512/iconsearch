@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 
 export const SITE_NAME = 'IconSearch'
-export const SITE_URL = 'https://iconsearch.info'
+export const SITE_URL = 'https://www.iconsearch.info'
 export const DEFAULT_OG_IMAGE = `${SITE_URL}/opengraph-image`
 export const DEFAULT_TWITTER_IMAGE = `${SITE_URL}/twitter-image`
 
@@ -72,7 +72,7 @@ export function createPageMetadata({
   const canonical = new URL(path, SITE_URL).toString()
 
   return {
-    title,
+    title: title.replace(/\s+(?:\||—)\s+IconSearch$/i, ''),
     description,
     keywords,
     ...(robots ? { robots } : {}),
@@ -213,6 +213,7 @@ export function generateImageObjectSchema({
   description,
   contentUrl,
   license = 'MIT',
+  licenseUrl,
   creator = 'Open Source Community',
   tags = [],
 }: {
@@ -220,6 +221,7 @@ export function generateImageObjectSchema({
   description: string
   contentUrl: string
   license?: string
+  licenseUrl?: string
   creator?: string
   tags?: string[]
 }) {
@@ -229,7 +231,7 @@ export function generateImageObjectSchema({
     name,
     caption: description,
     contentUrl,
-    license: `https://spdx.org/licenses/${encodeURIComponent(license)}.html`,
+    license: licenseUrl || `https://spdx.org/licenses/${encodeURIComponent(license)}.html`,
     acquireLicensePage: `${SITE_URL}/licenses`,
     creator: {
       '@type': 'Organization',

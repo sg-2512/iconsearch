@@ -33,6 +33,10 @@ export const internalLinkGroups: InternalLinkGroup[] = [
   {
     title: 'RESOURCES',
     links: [
+      { label: 'Search Tool', href: '/icon-search' },
+      { label: 'Blog', href: '/blog' },
+      { label: 'Compare icon libraries', href: '/compare' },
+      { label: 'Categories Directory', href: '/categories' },
       { label: 'Logo Maker', href: '/logo-maker' },
       { label: 'Icons for Agents', href: '/agents' },
       { label: 'Agent Setup Guide', href: '/docs/agents' },

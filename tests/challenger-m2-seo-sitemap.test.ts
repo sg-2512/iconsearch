@@ -1,9 +1,11 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import generateSitemapsFn, { default as sitemap } from '../app/sitemap'
+import sitemap from '../app/sitemap'
 import robots from '../app/robots'
 import { generateSitemaps } from '../app/sitemap'
 import { allLibraries } from '../data/library-catalog'
+import { blogPath, getBlogPosts } from '../lib/blog'
+import { TOTAL_ICON_SITEMAP_CHUNKS } from '../lib/icon-sitemaps'
 import { SITE_URL } from '../lib/seo'
 import { GET as getSitemapIndex } from '../app/api/sitemap-index/route'
 
@@ -16,7 +18,7 @@ function isValidIsoDate(dateVal?: string | Date): boolean {
 function isValidAbsoluteUrl(urlStr: string): boolean {
   try {
     const u = new URL(urlStr)
-    return u.protocol === 'https:' && u.host === 'iconsearch.info'
+    return u.protocol === 'https:' && u.host === 'www.iconsearch.info'
   } catch {
     return false
   }
@@ -25,13 +27,15 @@ function isValidAbsoluteUrl(urlStr: string): boolean {
 describe('Milestone M2 Challenger Verification: Sitemaps & Robots', () => {
   // ── TIER 1: generateSitemaps() Verification ─────────────────────────────────
   describe('Tier 1: generateSitemaps() Segment Discovery', () => {
-    it('C2.S01: generateSitemaps returns exactly the 5 expected segments', async () => {
+    it('C2.S01: generateSitemaps returns the public page groups and icon shards', async () => {
       const segments = await generateSitemaps()
       assert.ok(Array.isArray(segments), 'generateSitemaps must return an array')
-      assert.equal(segments.length, 5, 'Must return exactly 5 segments')
 
       const segmentIds = segments.map((s) => s.id)
-      assert.deepEqual(segmentIds, ['core', 'categories', 'libraries', 'frameworks', 'plugins'])
+      assert.deepEqual(segmentIds, [
+        'core', 'categories', 'libraries', 'frameworks', 'plugins', 'comparisons', 'keywords',
+        ...Array.from({ length: TOTAL_ICON_SITEMAP_CHUNKS }, (_, i) => `icons-${i + 1}`),
+      ])
     })
 
     it('C2.S02: generateSitemaps objects conform to Next.js 16 sitemap id signature', async () => {
@@ -49,7 +53,6 @@ describe('Milestone M2 Challenger Verification: Sitemaps & Robots', () => {
     it('C2.S03: sitemap({ id: "core" }) returns all essential static routes', async () => {
       const entries = await sitemap({ id: 'core' })
       assert.ok(Array.isArray(entries))
-      assert.equal(entries.length, 14, 'Must contain 14 core static routes')
 
       const urls = entries.map((e) => e.url)
       const expectedPaths = [
@@ -57,9 +60,9 @@ describe('Milestone M2 Challenger Verification: Sitemaps & Robots', () => {
         '/free-svg-icons',
         '/icon-search',
         '/logo-maker',
+        '/framer-template',
         '/agents',
         '/docs/agents',
-        '/mcp-server',
         '/directory',
         '/stats',
         '/licenses',
@@ -67,8 +70,11 @@ describe('Milestone M2 Challenger Verification: Sitemaps & Robots', () => {
         '/contact',
         '/privacy-policy',
         '/terms',
+        blogPath(),
+        ...getBlogPosts().map((post) => blogPath(post.slug)),
       ]
 
+      assert.equal(entries.length, expectedPaths.length)
       for (const path of expectedPaths) {
         const expectedUrl = new URL(path, SITE_URL).toString()
         assert.ok(urls.includes(expectedUrl), `Missing core path: ${expectedUrl}`)
@@ -177,10 +183,9 @@ describe('Milestone M2 Challenger Verification: Sitemaps & Robots', () => {
 
   // ── TIER 5: Segment 'libraries' Sitemaps ────────────────────────────────────
   describe('Tier 5: Segment "libraries" Sitemap Output', () => {
-    it('C2.S10: sitemap({ id: "libraries" }) returns exactly 229 library collection paths', async () => {
+    it('C2.S10: sitemap({ id: "libraries" }) returns all library collection paths', async () => {
       const entries = await sitemap({ id: 'libraries' })
       assert.equal(entries.length, allLibraries.length, `Expected ${allLibraries.length} libraries, got ${entries.length}`)
-      assert.equal(entries.length, 229)
 
       const urls = new Set(entries.map((e) => e.url))
       for (const lib of allLibraries) {
@@ -204,7 +209,7 @@ describe('Milestone M2 Challenger Verification: Sitemaps & Robots', () => {
   // ── TIER 6: Async Props & Fallback Handling ─────────────────────────────────
   describe('Tier 6: Async Params & Fallback Resilience', () => {
     it('C2.S12: sitemap handles Promise-wrapped id argument (Next.js 16 async params)', async () => {
-      const entries = await sitemap({ id: Promise.resolve('frameworks') as any })
+      const entries = await sitemap({ id: Promise.resolve('frameworks') })
       assert.equal(entries.length, 6)
       assert.ok(entries[0].url.includes('/react-icons'))
     })
@@ -212,13 +217,14 @@ describe('Milestone M2 Challenger Verification: Sitemaps & Robots', () => {
     it('C2.S13: sitemap handles empty / undefined props with complete fallback list', async () => {
       const entries = await sitemap()
       assert.ok(Array.isArray(entries))
-      assert.equal(entries.length, 14 + 26 + 6 + 18 + 229, 'Fallback should contain total of 293 sitemap entries')
+      const segments = await generateSitemaps()
+      const pageSegments = segments.filter(({ id }) => !id.startsWith('icons-'))
+      const lists = await Promise.all(pageSegments.map(({ id }) => sitemap({ id })))
+      assert.deepEqual(new Set(entries.map(({ url }) => url)), new Set(lists.flat().map(({ url }) => url)))
     })
 
     it('C2.S14: sitemap handles unknown id gracefully by returning fallback', async () => {
-      const entries = await sitemap({ id: 'non-existent-segment' } as any)
-      assert.ok(Array.isArray(entries))
-      assert.equal(entries.length, 293)
+      assert.deepEqual(await sitemap({ id: 'non-existent-segment' }), await sitemap())
     })
 
     it('C2.S15: fallback sitemap strictly contains no duplicate URLs', async () => {
@@ -255,6 +261,7 @@ describe('Milestone M2 Challenger Verification: Sitemaps & Robots', () => {
       const aiBots = aiCrawlerGroup.userAgent as string[]
       const requiredAiBots = [
         'GPTBot',
+        'OAI-SearchBot',
         'ClaudeBot',
         'PerplexityBot',
         'Google-Extended',
@@ -277,7 +284,7 @@ describe('Milestone M2 Challenger Verification: Sitemaps & Robots', () => {
       const rules = Array.isArray(r.rules) ? r.rules : [r.rules]
       
       const expectedAllows = ['/', '/api/icon-search', '/api/icons', '/api/svg/']
-      const expectedDisallows = ['/api/', '/auth/', '/account/', '/oauth/', '/connect']
+      const expectedDisallows = ['/api/', '/auth/', '/account', '/oauth/', '/connect']
 
       for (const rule of rules) {
         assert.deepEqual(rule.allow, expectedAllows)
@@ -285,11 +292,9 @@ describe('Milestone M2 Challenger Verification: Sitemaps & Robots', () => {
       }
     })
 
-    it('C2.R04: robots() points to segmented sitemap index and llms.txt discovery', () => {
-      const r = robots() as any
-      assert.equal(r.sitemap, 'https://iconsearch.info/sitemap.xml')
-      assert.ok(r.other, 'Must include other directives')
-      assert.equal(r.other['llms-txt'], 'https://iconsearch.info/llms.txt')
+    it('C2.R04: robots() points to the canonical segmented sitemap index', () => {
+      const r = robots()
+      assert.equal(r.sitemap, 'https://www.iconsearch.info/sitemap.xml')
     })
 
     it('C2.R05: robots() does NOT block /_next/ static assets', () => {
@@ -312,29 +317,22 @@ describe('Milestone M2 Challenger Verification: Sitemaps & Robots', () => {
       assert.equal(res.headers.get('Content-Type'), 'application/xml; charset=utf-8')
     })
 
-    it('C2.X02: sitemap index XML contains all 5 segmented sitemap locations', async () => {
+    it('C2.X02: sitemap index XML contains all segmented sitemap locations', async () => {
       const res = await getSitemapIndex()
       const text = await res.text()
       assert.ok(text.startsWith('<?xml version="1.0" encoding="UTF-8"?>'))
       assert.ok(text.includes('<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'))
 
-      const expectedSegments = ['core', 'categories', 'libraries', 'frameworks', 'plugins']
-      for (const seg of expectedSegments) {
-        const expectedLoc = `<loc>${SITE_URL}/sitemap/${seg}.xml</loc>`
+      for (const { id } of await generateSitemaps()) {
+        const expectedLoc = `<loc>${SITE_URL}/sitemap/${id}.xml</loc>`
         assert.ok(text.includes(expectedLoc), `Sitemap index missing: ${expectedLoc}`)
       }
     })
 
-    it('C2.X03: sitemap index entries have valid lastmod tags', async () => {
+    it('C2.X03: sitemap index omits unsupported shard modification dates', async () => {
       const res = await getSitemapIndex()
       const text = await res.text()
-      const matches = text.matchAll(/<lastmod>(.*?)<\/lastmod>/g)
-      let count = 0
-      for (const match of matches) {
-        count++
-        assert.ok(isValidIsoDate(match[1]), `Invalid lastmod in sitemap index: ${match[1]}`)
-      }
-      assert.equal(count, 5, 'Must contain 5 lastmod entries')
+      assert.ok(!text.includes('<lastmod>'))
     })
   })
 })

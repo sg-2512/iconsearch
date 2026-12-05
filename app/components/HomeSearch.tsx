@@ -3,7 +3,9 @@
 import { Search } from 'lucide-react'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { SEARCHABLE_ICON_COUNT } from '../../data/library-catalog'
+import { getKeywordHub } from '../../data/keyword-hubs'
 import styles from './home.module.css'
 
 const quickSearches = ['camera', 'home', 'settings', 'arrow', 'user', 'bell', 'heart', 'search']
@@ -55,15 +57,14 @@ export default function HomeSearch() {
 
       <div className={styles.searchChips} aria-label="Popular icon searches">
         {quickSearches.map((term) => (
-          <button
-            suppressHydrationWarning
+          <Link
             key={term}
             className={styles.searchChip}
-            type="button"
-            onClick={() => openSearch(term)}
+            href={getKeywordHub(term) ? `/icons/search/${term}` : `/icon-search?q=${term}`}
+            prefetch={false}
           >
             {term}
-          </button>
+          </Link>
         ))}
       </div>
     </div>

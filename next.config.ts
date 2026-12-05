@@ -102,18 +102,8 @@ const nextConfig: NextConfig = {
         permanent: true,
       },
       {
-        source: "/blog/how-to-use-svg-icons-in-react",
-        destination: "/react-icons",
-        permanent: true,
-      },
-      {
         source: "/blog/react-icons-vs-lucide-react-2026",
         destination: "/react-icons",
-        permanent: true,
-      },
-      {
-        source: "/blog/how-to-choose-right-icons-for-ui",
-        destination: "/free-svg-icons",
         permanent: true,
       },
       {

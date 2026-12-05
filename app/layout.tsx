@@ -31,10 +31,10 @@ const inter = Inter({
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: `Free SVG Icons — 355,000+ Vector Icons for Commercial Use | IconSearch`,
+    default: `Free SVG Icons — 355,000+ Vector Icons (259k+ Commercial Safe) | IconSearch`,
     template: `%s | ${SITE_NAME}`,
   },
-  description: `Search, customize, and download 355,000+ free SVG icons for commercial use from 229 open-source icon libraries. Export clean SVG, React JSX, Vue, and Tailwind components in one click.`,
+  description: `Search, customize, and download 355,000+ free SVG icons from 229 open-source icon libraries. Over 259,000+ permissive commercial-use icons (MIT, Apache 2.0, CC0). Export clean SVG, React JSX, Vue, and Tailwind components in one click.`,
   keywords: DEFAULT_KEYWORDS,
   applicationName: SITE_NAME,
   authors: [{ name: SITE_NAME, url: SITE_URL }],
@@ -106,7 +106,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body suppressHydrationWarning>
         <AppShell>{children}</AppShell>
         <GoogleAdSense client="ca-pub-7157745573382727" />
-        <GoogleAnalytics gaId="G-T75PM4NWBD" />
+        <GoogleAnalytics />
         <Analytics />
       </body>
     </html>

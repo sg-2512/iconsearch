@@ -1,13 +1,12 @@
-import { staticPages } from '../data/static-pages'
 import { icons } from '../lib/icons'
-import { NAMED_LIBRARY_COUNT, SEARCHABLE_ICON_COUNT } from '../data/library-catalog'
+import { blogPath, getBlogPosts } from '../lib/blog'
 import { createPageMetadata } from '../lib/seo'
 import HomeExperience from './components/HomeExperience'
 
-const title = `Free SVG Icons — 355,000+ Vector Icons for Commercial Use (React, Tailwind & Web)`
-const description = `Search, customize, and download 355,000+ free SVG icons for commercial use from 229 open-source icon libraries. One-click export for React, Next.js, Vue, Svelte, and Tailwind CSS.`
+const title = 'Free SVG Icons and Open-Source Icon Search | IconSearch'
+const description = 'Find free SVG icons by keyword, library, style, or license. Customize size and color, download SVG files, or copy code for React, Vue, Svelte, and Tailwind.'
 
-export const metadata = createPageMetadata({
+const homeMetadata = createPageMetadata({
   title,
   description,
   path: '/',
@@ -31,10 +30,17 @@ export const metadata = createPageMetadata({
   ],
 })
 
+export const metadata = {
+  ...homeMetadata,
+  title: { absolute: title },
+}
+
 export default function Home() {
-  const allRecentItems = [...staticPages]
-    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-    .slice(0, 5)
+  const allRecentItems = getBlogPosts().slice(0, 3).map((post) => ({
+    href: blogPath(post.slug),
+    label: post.title,
+    date: post.updated,
+  }))
 
   return (
     <div suppressHydrationWarning>

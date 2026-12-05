@@ -1,0 +1,90 @@
+.studio {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #09090b;
+  color: #f4f4f5;
+}
+
+.toolbar {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  padding: 6px 20px;
+  border-bottom: 1px solid rgb(255 255 255 / 8%);
+  background: #121215;
+}
+
+.brand,
+.canvasTools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.workspace {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.iconLibrary {
+  width: 280px;
+  border-right: 1px solid rgb(255 255 255 / 8%);
+}
+
+.inspector {
+  width: 320px;
+  border-left: 1px solid rgb(255 255 255 / 8%);
+}
+
+@media (max-width: 1100px) {
+  .catalogCount {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .studio {
+    overflow: auto;
+  }
+
+  .toolbar {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    padding: 10px 12px;
+  }
+
+  .canvasTools {
+    flex-wrap: wrap;
+  }
+
+  .workspace {
+    display: block;
+    flex: none;
+    overflow: visible;
+  }
+
+  .iconLibrary,
+  .inspector {
+    width: 100%;
+    border-inline: 0;
+  }
+
+  .iconLibrary {
+    height: 300px;
+  }
+
+  .preview {
+    min-height: 380px;
+  }
+}

@@ -22,9 +22,9 @@ describe('SEO & Schema.org JSON-LD Test Suite', () => {
   describe('Tier 1: Feature Coverage', () => {
     it('T1.01: Global SEO constants are defined with correct production domain and brand', () => {
       assert.equal(SITE_NAME, 'IconSearch')
-      assert.equal(SITE_URL, 'https://iconsearch.info')
-      assert.equal(DEFAULT_OG_IMAGE, 'https://iconsearch.info/opengraph-image')
-      assert.equal(DEFAULT_TWITTER_IMAGE, 'https://iconsearch.info/twitter-image')
+      assert.equal(SITE_URL, 'https://www.iconsearch.info')
+      assert.equal(DEFAULT_OG_IMAGE, 'https://www.iconsearch.info/opengraph-image')
+      assert.equal(DEFAULT_TWITTER_IMAGE, 'https://www.iconsearch.info/twitter-image')
       assert.ok(Array.isArray(DEFAULT_KEYWORDS) && DEFAULT_KEYWORDS.length >= 10)
     })
 
@@ -37,7 +37,7 @@ describe('SEO & Schema.org JSON-LD Test Suite', () => {
 
       assert.equal(meta.title, 'React Icons Guide — Top Vector SVG Libraries')
       assert.equal(meta.description, 'Explore verified open-source React icon libraries with tree-shaking support.')
-      assert.equal(meta.alternates?.canonical, 'https://iconsearch.info/react-icons')
+      assert.equal(meta.alternates?.canonical, 'https://www.iconsearch.info/react-icons')
     })
 
     it('T1.03: createPageMetadata generates OpenGraph metadata with required og tags', () => {
@@ -51,7 +51,7 @@ describe('SEO & Schema.org JSON-LD Test Suite', () => {
       assert.equal(meta.openGraph?.title, 'Tailwind Icons Integration')
       assert.equal(meta.openGraph?.siteName, 'IconSearch')
       assert.equal((meta.openGraph as any)?.type, 'article')
-      assert.equal(meta.openGraph?.url, 'https://iconsearch.info/tailwind-icons')
+      assert.equal(meta.openGraph?.url, 'https://www.iconsearch.info/tailwind-icons')
       assert.equal(meta.openGraph?.locale, 'en_US')
       
       const images = meta.openGraph?.images as Array<{ url: string; width: number; height: number; alt: string }>
@@ -80,14 +80,14 @@ describe('SEO & Schema.org JSON-LD Test Suite', () => {
       const schema = generateWebSiteSchema()
       assert.equal(schema['@context'], 'https://schema.org')
       assert.equal(schema['@type'], 'WebSite')
-      assert.equal(schema['@id'], 'https://iconsearch.info/#website')
+      assert.equal(schema['@id'], 'https://www.iconsearch.info/#website')
       assert.equal(schema.name, 'IconSearch')
-      assert.equal(schema.url, 'https://iconsearch.info')
+      assert.equal(schema.url, 'https://www.iconsearch.info')
       assert.equal(schema.inLanguage, 'en')
 
       const action = schema.potentialAction
       assert.equal(action['@type'], 'SearchAction')
-      assert.equal(action.target, 'https://iconsearch.info/icon-search?q={search_term_string}')
+      assert.equal(action.target, 'https://www.iconsearch.info/icon-search?q={search_term_string}')
       assert.equal(action['query-input'], 'required name=search_term_string')
     })
 
@@ -95,13 +95,13 @@ describe('SEO & Schema.org JSON-LD Test Suite', () => {
       const schema = generateOrganizationSchema()
       assert.equal(schema['@context'], 'https://schema.org')
       assert.equal(schema['@type'], 'Organization')
-      assert.equal(schema['@id'], 'https://iconsearch.info/#organization')
+      assert.equal(schema['@id'], 'https://www.iconsearch.info/#organization')
       assert.equal(schema.name, 'IconSearch')
-      assert.equal(schema.url, 'https://iconsearch.info')
+      assert.equal(schema.url, 'https://www.iconsearch.info')
       
       const logo = schema.logo
       assert.equal(logo['@type'], 'ImageObject')
-      assert.equal(logo.url, 'https://iconsearch.info/iconsearch-logomark-900.png')
+      assert.equal(logo.url, 'https://www.iconsearch.info/iconsearch-logomark-900.png')
       assert.equal(logo.width, 900)
       assert.equal(logo.height, 900)
 
@@ -121,12 +121,12 @@ describe('SEO & Schema.org JSON-LD Test Suite', () => {
       assert.equal(schema['@context'], 'https://schema.org')
       assert.equal(schema['@type'], 'SoftwareApplication')
       assert.equal(schema.name, 'IconSearch Vector Design Suite')
-      assert.equal(schema.url, 'https://iconsearch.info/icon-search')
+      assert.equal(schema.url, 'https://www.iconsearch.info/icon-search')
       assert.equal(schema.applicationCategory, 'DesignApplication')
       assert.equal(schema.offers.price, '0')
       assert.equal(schema.offers.priceCurrency, 'USD')
       assert.equal(schema.featureList?.length, 3)
-      assert.equal(schema.author['@id'], 'https://iconsearch.info/#organization')
+      assert.equal(schema.author['@id'], 'https://www.iconsearch.info/#organization')
     })
 
     it('T1.08: generateBreadcrumbSchema outputs BreadcrumbList with ordered ListItems', () => {
@@ -142,22 +142,22 @@ describe('SEO & Schema.org JSON-LD Test Suite', () => {
       
       assert.equal(schema.itemListElement[0].position, 1)
       assert.equal(schema.itemListElement[0].name, 'Home')
-      assert.equal(schema.itemListElement[0].item, 'https://iconsearch.info/')
+      assert.equal(schema.itemListElement[0].item, 'https://www.iconsearch.info/')
 
       assert.equal(schema.itemListElement[1].position, 2)
       assert.equal(schema.itemListElement[1].name, 'Frameworks')
-      assert.equal(schema.itemListElement[1].item, 'https://iconsearch.info/frameworks')
+      assert.equal(schema.itemListElement[1].item, 'https://www.iconsearch.info/frameworks')
 
       assert.equal(schema.itemListElement[2].position, 3)
       assert.equal(schema.itemListElement[2].name, 'React Icons')
-      assert.equal(schema.itemListElement[2].item, 'https://iconsearch.info/react-icons')
+      assert.equal(schema.itemListElement[2].item, 'https://www.iconsearch.info/react-icons')
     })
 
     it('T1.09: generateImageObjectSchema outputs ImageObject with SPDX license and creator', () => {
       const schema = generateImageObjectSchema({
         name: 'Arrow Right SVG Icon',
         description: 'Vector right arrow icon in Lucide collection.',
-        contentUrl: 'https://iconsearch.info/api/svg/lucide-icons/arrow-right',
+        contentUrl: 'https://www.iconsearch.info/api/svg/lucide-icons/arrow-right',
         license: 'MIT',
         creator: 'Lucide Community',
         tags: ['arrow', 'right', 'navigation'],
@@ -166,9 +166,9 @@ describe('SEO & Schema.org JSON-LD Test Suite', () => {
       assert.equal(schema['@context'], 'https://schema.org')
       assert.equal(schema['@type'], 'ImageObject')
       assert.equal(schema.name, 'Arrow Right SVG Icon')
-      assert.equal(schema.contentUrl, 'https://iconsearch.info/api/svg/lucide-icons/arrow-right')
+      assert.equal(schema.contentUrl, 'https://www.iconsearch.info/api/svg/lucide-icons/arrow-right')
       assert.equal(schema.license, 'https://spdx.org/licenses/MIT.html')
-      assert.equal(schema.acquireLicensePage, 'https://iconsearch.info/licenses')
+      assert.equal(schema.acquireLicensePage, 'https://www.iconsearch.info/licenses')
       assert.equal(schema.creator.name, 'Lucide Community')
       assert.equal(schema.keywords, 'arrow, right, navigation')
     })
@@ -190,7 +190,7 @@ describe('SEO & Schema.org JSON-LD Test Suite', () => {
     })
 
     it('T1.11: CollectionPage JSON-LD graph supports nested ItemList of icons', () => {
-      const canonicalUrl = 'https://iconsearch.info/icons/lucide-icons'
+      const canonicalUrl = 'https://www.iconsearch.info/icons/lucide-icons'
       const collectionSchema = {
         '@context': 'https://schema.org',
         '@graph': [
@@ -227,14 +227,14 @@ describe('SEO & Schema.org JSON-LD Test Suite', () => {
 
       assert.equal(techArticleSchema['@context'], 'https://schema.org')
       assert.equal(techArticleSchema['@type'], 'TechArticle')
-      assert.equal(techArticleSchema['@id'], 'https://iconsearch.info/react-icons#article')
+      assert.equal(techArticleSchema['@id'], 'https://www.iconsearch.info/react-icons#article')
       assert.equal(techArticleSchema.headline.includes('React Icons Guide'), true)
       assert.equal(techArticleSchema.datePublished, '2026-08-17')
       assert.equal(techArticleSchema.dateModified, '2026-08-20')
       assert.equal(techArticleSchema.inLanguage, 'en')
-      assert.equal(techArticleSchema.isPartOf['@id'], 'https://iconsearch.info/#website')
-      assert.equal(techArticleSchema.author['@id'], 'https://iconsearch.info/#organization')
-      assert.equal(techArticleSchema.publisher['@id'], 'https://iconsearch.info/#organization')
+      assert.equal(techArticleSchema.isPartOf['@id'], 'https://www.iconsearch.info/#website')
+      assert.equal(techArticleSchema.author['@id'], 'https://www.iconsearch.info/#organization')
+      assert.equal(techArticleSchema.publisher['@id'], 'https://www.iconsearch.info/#organization')
     })
 
     it('T1.13: generateWebApplicationSchema outputs WebApplication entity with connected graph and rich properties', () => {
@@ -247,9 +247,9 @@ describe('SEO & Schema.org JSON-LD Test Suite', () => {
 
       assert.equal(schema['@context'], 'https://schema.org')
       assert.equal(schema['@type'], 'WebApplication')
-      assert.equal(schema['@id'], 'https://iconsearch.info/icon-search#webapp')
+      assert.equal(schema['@id'], 'https://www.iconsearch.info/icon-search#webapp')
       assert.equal(schema.name, 'IconSearch Vector Icon Engine')
-      assert.equal(schema.url, 'https://iconsearch.info/icon-search')
+      assert.equal(schema.url, 'https://www.iconsearch.info/icon-search')
       assert.equal(schema.applicationCategory, 'DesignApplication')
       assert.equal(schema.operatingSystem, 'All (Web Browser, macOS, Windows, Linux, iOS, Android)')
       assert.equal(schema.browserRequirements, 'Requires JavaScript. Requires HTML5.')
@@ -257,9 +257,9 @@ describe('SEO & Schema.org JSON-LD Test Suite', () => {
       assert.equal(schema.offers.priceCurrency, 'USD')
       assert.equal(schema.offers.availability, 'https://schema.org/InStock')
       assert.equal(schema.featureList?.length, 2)
-      assert.equal(schema.isPartOf['@id'], 'https://iconsearch.info/#website')
-      assert.equal(schema.author['@id'], 'https://iconsearch.info/#organization')
-      assert.equal(schema.publisher['@id'], 'https://iconsearch.info/#organization')
+      assert.equal(schema.isPartOf['@id'], 'https://www.iconsearch.info/#website')
+      assert.equal(schema.author['@id'], 'https://www.iconsearch.info/#organization')
+      assert.equal(schema.publisher['@id'], 'https://www.iconsearch.info/#organization')
     })
 
 
@@ -296,7 +296,7 @@ describe('SEO & Schema.org JSON-LD Test Suite', () => {
       ])
 
       assert.equal(schema.itemListElement[0].item, 'https://example.com/hub')
-      assert.equal(schema.itemListElement[1].item, 'https://iconsearch.info/page')
+      assert.equal(schema.itemListElement[1].item, 'https://www.iconsearch.info/page')
     })
 
     it('T1.18: generateSoftwareAppSchema includes optional screenshot when provided', () => {
@@ -304,17 +304,17 @@ describe('SEO & Schema.org JSON-LD Test Suite', () => {
         name: 'IconSearch Studio',
         description: 'Interactive editor',
         path: '/studio',
-        screenshot: 'https://iconsearch.info/screenshots/studio.png',
+        screenshot: 'https://www.iconsearch.info/screenshots/studio.png',
       })
 
-      assert.equal(schema.screenshot, 'https://iconsearch.info/screenshots/studio.png')
+      assert.equal(schema.screenshot, 'https://www.iconsearch.info/screenshots/studio.png')
     })
 
     it('T1.19: generateImageObjectSchema formats license URL with encoded SPDX ID', () => {
       const schema = generateImageObjectSchema({
         name: 'Apache Licensed Icon',
         description: 'Test',
-        contentUrl: 'https://iconsearch.info/test.svg',
+        contentUrl: 'https://www.iconsearch.info/test.svg',
         license: 'Apache-2.0',
       })
 
@@ -344,8 +344,8 @@ describe('SEO & Schema.org JSON-LD Test Suite', () => {
         path: '/',
       })
 
-      assert.equal(meta.alternates?.canonical, 'https://iconsearch.info/')
-      assert.equal(meta.openGraph?.url, 'https://iconsearch.info/')
+      assert.equal(meta.alternates?.canonical, 'https://www.iconsearch.info/')
+      assert.equal(meta.openGraph?.url, 'https://www.iconsearch.info/')
     })
 
     it('T2.02: createPageMetadata handles deeply nested paths cleanly', () => {
@@ -355,7 +355,7 @@ describe('SEO & Schema.org JSON-LD Test Suite', () => {
         path: '/icons/lucide-icons/arrow-up-right',
       })
 
-      assert.equal(meta.alternates?.canonical, 'https://iconsearch.info/icons/lucide-icons/arrow-up-right')
+      assert.equal(meta.alternates?.canonical, 'https://www.iconsearch.info/icons/lucide-icons/arrow-up-right')
     })
 
     it('T2.03: createPageMetadata handles custom OG image dimensions', () => {
@@ -363,14 +363,14 @@ describe('SEO & Schema.org JSON-LD Test Suite', () => {
         title: 'Custom Image Page',
         description: 'Testing dimension override',
         path: '/custom-image',
-        image: 'https://iconsearch.info/custom.png',
+        image: 'https://www.iconsearch.info/custom.png',
         imageWidth: 800,
         imageHeight: 400,
         imageAlt: 'Custom alternative text',
       })
 
       const ogImages = meta.openGraph?.images as Array<{ url: string; width: number; height: number; alt: string }>
-      assert.equal(ogImages[0].url, 'https://iconsearch.info/custom.png')
+      assert.equal(ogImages[0].url, 'https://www.iconsearch.info/custom.png')
       assert.equal(ogImages[0].width, 800)
       assert.equal(ogImages[0].height, 400)
       assert.equal(ogImages[0].alt, 'Custom alternative text')
@@ -409,7 +409,7 @@ describe('SEO & Schema.org JSON-LD Test Suite', () => {
       const schema = generateImageObjectSchema({
         name: 'Untagged Icon',
         description: 'Icon without tags',
-        contentUrl: 'https://iconsearch.info/untagged.svg',
+        contentUrl: 'https://www.iconsearch.info/untagged.svg',
         tags: [],
       })
 
@@ -463,7 +463,7 @@ describe('SEO & Schema.org JSON-LD Test Suite', () => {
       const schema = generateImageObjectSchema({
         name: 'Default License Icon',
         description: 'Test icon',
-        contentUrl: 'https://iconsearch.info/test.svg',
+        contentUrl: 'https://www.iconsearch.info/test.svg',
       })
 
       assert.equal(schema.license, 'https://spdx.org/licenses/MIT.html')
@@ -473,14 +473,14 @@ describe('SEO & Schema.org JSON-LD Test Suite', () => {
       const schema = generateImageObjectSchema({
         name: 'Default Creator Icon',
         description: 'Test icon',
-        contentUrl: 'https://iconsearch.info/test.svg',
+        contentUrl: 'https://www.iconsearch.info/test.svg',
       })
 
       assert.equal(schema.creator.name, 'Open Source Community')
     })
 
     it('T2.15: createPageMetadata sets Twitter image fallback when custom image is passed', () => {
-      const customImage = 'https://iconsearch.info/custom-twitter.png'
+      const customImage = 'https://www.iconsearch.info/custom-twitter.png'
       const meta = createPageMetadata({
         title: 'Twitter Image Override',
         description: 'Test custom image',
@@ -509,7 +509,7 @@ describe('SEO & Schema.org JSON-LD Test Suite', () => {
         { q: 'How to tree-shake in React?', a: 'Use named ESM imports.' },
       ])
 
-      assert.equal(meta.alternates?.canonical, 'https://iconsearch.info/react-icons')
+      assert.equal(meta.alternates?.canonical, 'https://www.iconsearch.info/react-icons')
       assert.equal(breadcrumbs.itemListElement.length, 2)
       assert.equal(faqs.mainEntity.length, 1)
     })
@@ -549,7 +549,7 @@ describe('SEO & Schema.org JSON-LD Test Suite', () => {
         type: 'article',
       })
       assert.equal((meta.openGraph as any)?.type, 'article')
-      assert.equal(meta.alternates?.canonical, 'https://iconsearch.info/svelte-icons')
+      assert.equal(meta.alternates?.canonical, 'https://www.iconsearch.info/svelte-icons')
     })
 
     it('T3.05: Pair 5: /nextjs-icons Metadata + OpenGraph Image + Keywords', () => {
@@ -566,7 +566,7 @@ describe('SEO & Schema.org JSON-LD Test Suite', () => {
       const img = generateImageObjectSchema({
         name: 'Shopping Cart SVG',
         description: 'Cart icon',
-        contentUrl: 'https://iconsearch.info/api/svg/lucide-icons/shopping-cart',
+        contentUrl: 'https://www.iconsearch.info/api/svg/lucide-icons/shopping-cart',
         license: 'ISC',
       })
       assert.equal(img.license, 'https://spdx.org/licenses/ISC.html')
@@ -649,7 +649,7 @@ describe('SEO & Schema.org JSON-LD Test Suite', () => {
         generateOrganizationSchema(),
         generateSoftwareAppSchema({ name: 'App', description: 'Desc', path: '/app' }),
         generateBreadcrumbSchema([{ name: 'Home', url: '/' }]),
-        generateImageObjectSchema({ name: 'Icon', description: 'Desc', contentUrl: 'https://iconsearch.info/icon.svg' }),
+        generateImageObjectSchema({ name: 'Icon', description: 'Desc', contentUrl: 'https://www.iconsearch.info/icon.svg' }),
         generateFAQSchema([{ q: 'Q', a: 'A' }]),
       ]
 
@@ -683,7 +683,7 @@ describe('SEO & Schema.org JSON-LD Test Suite', () => {
           path: p,
         })
         const canonical = String(meta.alternates?.canonical || '')
-        assert.ok(canonical.startsWith('https://iconsearch.info'))
+        assert.ok(canonical.startsWith('https://www.iconsearch.info'))
         assert.ok(!canonical.includes('undefined'))
         assert.ok(!canonical.includes('//', 8)) // no double slashes after https://
       }

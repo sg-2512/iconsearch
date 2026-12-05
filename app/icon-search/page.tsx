@@ -1,21 +1,20 @@
 import { Suspense } from 'react'
-import fs from 'fs'
-import path from 'path'
+import Link from 'next/link'
 import IconSearchClient from './IconSearchClient'
 import { NAMED_LIBRARY_COUNT, SEARCHABLE_ICON_COUNT } from '../../data/library-catalog'
 import { createPageMetadata, generateWebApplicationSchema } from '../../lib/seo'
 
-const title = `SVG Icon Search Engine — Filter & Copy 355,000+ Icons | IconSearch`
-const description = `Instantly search 355,000+ free vector SVG icons across 229 libraries. Filter by stroke, solid, duotone, or license. One-click React JSX and clean SVG export.`
+const title = 'SVG Icon Search, Customizer, and Export'
+const description = 'Search SVG icons by keyword, library, style, and license. Adjust size, stroke, and color, then download SVG or copy React and Vue code.'
 
 export const metadata = createPageMetadata({
   title,
   description,
   path: '/icon-search',
   keywords: [
-    'svg icon search engine',
-    'find svg icons',
-    'vector icon finder',
+    'svg icon search tool',
+    'find svg icons online',
+    'vector icon filter tool',
     'svg to jsx converter',
     'search open source icons',
     'filter icons by stroke',
@@ -42,28 +41,6 @@ export default async function IconSearchServerPage() {
     ],
   })
 
-  // Pre-load popular initial data for SSR to avoid Google "empty layout box" penalty
-  let initialData = undefined
-  try {
-    const filePath = path.join(process.cwd(), 'data', 'icon-search (1).json')
-    if (fs.existsSync(filePath)) {
-      const fileContents = fs.readFileSync(filePath, 'utf8')
-      const parsedData = JSON.parse(fileContents)
-      
-      // We only want the first 80 icons to keep HTML payload reasonable
-      if (parsedData && Array.isArray(parsedData.icons)) {
-        initialData = {
-          ...parsedData,
-          icons: parsedData.icons.slice(0, 80),
-          limit: 80,
-          page: 1,
-        }
-      }
-    }
-  } catch (error) {
-    console.error('Failed to load initial icon data for SSR:', error)
-  }
-
   return (
     <>
       <script
@@ -72,17 +49,62 @@ export default async function IconSearchServerPage() {
           __html: JSON.stringify(webApplicationSchema).replace(/</g, '\\u003c'),
         }}
       />
-      <header style={{ maxWidth: '1500px', margin: '0 auto', padding: '40px 48px 0' }}>
+      <header className="icon-search-intro">
         <h1 style={{ fontSize: 'clamp(34px, 5vw, 56px)', fontWeight: 900, lineHeight: 1.1, marginBottom: '12px' }}>
-          Search {SEARCHABLE_ICON_COUNT.toLocaleString('en-US')} Free SVG Icons
+          Search SVG icons
         </h1>
-        <p style={{ color: 'var(--text-muted)', fontSize: '16px', maxWidth: '760px', lineHeight: 1.7 }}>
-          Search, customize, and export icons from {NAMED_LIBRARY_COUNT} open-source libraries. Copy SVG or generate production-ready React, Vue, and Svelte code.
+        <p style={{ color: 'var(--text-muted)', fontSize: '16px', maxWidth: '820px', lineHeight: 1.7 }}>
+          Search, filter, and customize {SEARCHABLE_ICON_COUNT.toLocaleString('en-US')} vector icons across {NAMED_LIBRARY_COUNT} verified open-source libraries. Adjust stroke width, scale colors, and copy production-ready React JSX, Vue, or clean SVG markup.
         </p>
       </header>
-      <Suspense fallback={<div style={{ padding: '48px', textAlign: 'center', fontFamily: 'JetBrains Mono, monospace', color: 'var(--accent)' }}>Booting Icon Engine...</div>}>
-        <IconSearchClient initialData={initialData} />
+      <Suspense fallback={<p className="icon-search-intro" role="status">Loading icon search…</p>}>
+        <IconSearchClient />
       </Suspense>
+
+      <section className="icon-search-guide">
+        <div style={{ borderTop: '1px solid var(--border)', paddingTop: '48px' }}>
+          <h2 style={{ fontSize: '24px', fontWeight: 800, marginBottom: '12px' }}>
+            How to find and export an icon
+          </h2>
+          <p style={{ color: 'var(--text-muted)', fontSize: '15px', maxWidth: '800px', lineHeight: 1.7, marginBottom: '32px' }}>
+            Start with a keyword or <Link href="/categories">browse by category</Link>. If you already use a design system, <Link href="/free-svg-icons">choose its icon library</Link> to keep the style consistent.
+          </p>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))', gap: '24px' }}>
+            <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: '14px', padding: '24px' }}>
+              <div style={{ fontSize: '20px', marginBottom: '8px' }}>🔍</div>
+              <h3 style={{ fontSize: '16px', fontWeight: 700, marginBottom: '8px' }}>Synonym &amp; Intent Matching</h3>
+              <p style={{ color: 'var(--text-muted)', fontSize: '14px', lineHeight: 1.6 }}>
+                Search by concept rather than exact filenames. Queries like &quot;profile&quot; automatically match user, person, avatar, and account icons across all 229 indexed libraries.
+              </p>
+            </div>
+
+            <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: '14px', padding: '24px' }}>
+              <div style={{ fontSize: '20px', marginBottom: '8px' }}>⚙️</div>
+              <h3 style={{ fontSize: '16px', fontWeight: 700, marginBottom: '8px' }}>Multi-Facet Filtering</h3>
+              <p style={{ color: 'var(--text-muted)', fontSize: '14px', lineHeight: 1.6 }}>
+                Narrow results by visual style (stroke, outline, solid, duotone), color model (monochromatic vs multi-color), and exact library collections like Lucide, Heroicons, and Tabler.
+              </p>
+            </div>
+
+            <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: '14px', padding: '24px' }}>
+              <div style={{ fontSize: '20px', marginBottom: '8px' }}>🛡️</div>
+              <h3 style={{ fontSize: '16px', fontWeight: 700, marginBottom: '8px' }}>Commercial-Safe Licensing</h3>
+              <p style={{ color: 'var(--text-muted)', fontSize: '14px', lineHeight: 1.6 }}>
+                Use the commercial-use filter to narrow the results, then check the license on the icon you select. Some licenses require you to retain a notice when you distribute the icon. See the <Link href="/licenses">icon license guide</Link>.
+              </p>
+            </div>
+
+            <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: '14px', padding: '24px' }}>
+              <div style={{ fontSize: '20px', marginBottom: '8px' }}>⚡</div>
+              <h3 style={{ fontSize: '16px', fontWeight: 700, marginBottom: '8px' }}>One-Click React &amp; TSX Export</h3>
+              <p style={{ color: 'var(--text-muted)', fontSize: '14px', lineHeight: 1.6 }}>
+                Copy ready-to-paste JSX components, inline SVG tags, Vue templates, or Svelte imports formatted with optimal stroke-width, fill, and viewBox properties for modern frameworks.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
     </>
   )
 }

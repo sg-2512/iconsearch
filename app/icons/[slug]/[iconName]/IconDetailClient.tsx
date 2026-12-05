@@ -3,6 +3,8 @@
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import type { IconLibraryMeta } from '../../../../data/library-catalog'
+import { trackIconUse } from '../../../../lib/analytics'
+import { generateReactSnippet } from '../../../../lib/exporter'
 import {
   ArrowLeft,
   Check,
@@ -69,29 +71,16 @@ export default function IconDetailClient({
     }
   }, [svgApiUrl])
 
-  const copyToClipboard = (text: string, key: string) => {
-    if (!navigator?.clipboard) return
+  const copyToClipboard = (text: string) => {
+    if (!svgText || !navigator.clipboard) return
     navigator.clipboard.writeText(text).then(() => {
-      setCopiedKey(key)
+      setCopiedKey('tab-code')
+      trackIconUse('copy', codeTab, library.slug)
       setTimeout(() => setCopiedKey(null), 2000)
-    })
+    }).catch(() => setCopiedKey('copy-error'))
   }
 
-  // Component PascalCase Name
-  const componentName = displayName.replace(/[^a-zA-Z0-9]/g, '') || 'Icon'
-
-  // Generated code snippets
-  const reactSnippet = `import React from 'react'
-
-export function ${componentName}Icon({ size = 24, className = '', ...props }: React.SVGProps<SVGSVGElement> & { size?: number }) {
-  return (
-    ${svgText
-      .replace(/<svg([^>]*)>/i, `<svg$1 width={size} height={size} className={className} {...props}>`)
-      .replace(/stroke-width="[^"]*"/gi, `strokeWidth="${strokeWidth}"`)
-      .replace(/fill="currentColor"/gi, `fill="currentColor"`)
-      .replace(/stroke="currentColor"/gi, `stroke="currentColor"`) || `/* ${displayName} SVG */`}
-  )
-}`
+  const reactSnippet = svgText ? generateReactSnippet(iconName, svgText, { strokeWidth }) : ''
 
   const cleanSvgSnippet = svgText
     ? svgText
@@ -132,6 +121,7 @@ ${cleanSvgSnippet.replace(/<svg/i, `<svg width={size} height={size} stroke={colo
     a.download = `${library.slug}-${iconName}.svg`
     a.click()
     URL.revokeObjectURL(url)
+    trackIconUse('download', 'svg', library.slug)
   }
 
   // Download PNG / WebP via Canvas
@@ -158,6 +148,7 @@ ${cleanSvgSnippet.replace(/<svg/i, `<svg width={size} height={size} stroke={colo
             a.download = `${library.slug}-${iconName}-${pngSize}x${pngSize}.${format}`
             a.click()
             URL.revokeObjectURL(downloadUrl)
+            trackIconUse('download', format, library.slug)
           }
         }, mime)
       }
@@ -237,7 +228,9 @@ ${cleanSvgSnippet.replace(/<svg/i, `<svg width={size} height={size} stroke={colo
               </h1>
             </div>
 
-            <span
+            <a
+              href="#icon-source"
+              title="Review the icon source and license terms"
               style={{
                 fontSize: '12px',
                 fontFamily: 'var(--font-mono)',
@@ -249,7 +242,7 @@ ${cleanSvgSnippet.replace(/<svg/i, `<svg width={size} height={size} stroke={colo
               }}
             >
               {library.license}
-            </span>
+            </a>
           </div>
 
           {/* Canvas Box */}
@@ -542,8 +535,9 @@ ${cleanSvgSnippet.replace(/<svg/i, `<svg width={size} height={size} stroke={colo
                     : codeTab === 'svelte'
                     ? svelteSnippet
                     : dataUriSnippet
-                copyToClipboard(textToCopy, 'tab-code')
+                copyToClipboard(textToCopy)
               }}
+              disabled={!svgText}
               style={{
                 background: copiedKey === 'tab-code' ? '#10b981' : 'var(--accent)',
                 color: '#ffffff',
@@ -560,7 +554,7 @@ ${cleanSvgSnippet.replace(/<svg/i, `<svg width={size} height={size} stroke={colo
               }}
             >
               {copiedKey === 'tab-code' ? <Check size={14} /> : <Copy size={14} />}
-              {copiedKey === 'tab-code' ? 'Copied Code!' : 'Copy Code'}
+              {copiedKey === 'tab-code' ? 'Copied code' : copiedKey === 'copy-error' ? 'Retry copy' : 'Copy code'}
             </button>
           </div>
 

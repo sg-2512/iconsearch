@@ -5,7 +5,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import type { User } from '@supabase/supabase-js'
-import { Bookmark, Bot, Home, List, LogIn, Search, Sparkles, UserCheck } from 'lucide-react'
+import { Bookmark, Bot, Home, LayoutGrid, List, LogIn, Search, UserCheck } from 'lucide-react'
 import dynamic from 'next/dynamic'
 import { namedLibraries } from '../../data/library-catalog'
 
@@ -24,7 +24,7 @@ const navLinks = [
   { label: 'Home', href: '/', Icon: Home, color: '#9aa8ff' },
   { label: 'Search', href: '/icon-search', Icon: Search, color: '#53c9ff' },
   { label: 'Browse', href: '/free-svg-icons', Icon: List, color: '#50d3a2' },
-  { label: 'Logo Maker', href: '/logo-maker', Icon: Sparkles, color: '#e41540' },
+  { label: 'Categories', href: '/categories', Icon: LayoutGrid, color: '#fbbf24' },
   { label: 'Bookmarks', href: '/bookmarks', Icon: Bookmark, color: '#f43f5e' },
 ]
 
@@ -128,6 +128,8 @@ export default function Sidebar() {
           onClick={() => setMobileOpen(!mobileOpen)}
           className="mobile-top-toggle"
           aria-label="Toggle navigation menu"
+          aria-controls="site-sidebar"
+          aria-expanded={mobileOpen}
         >
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
             {mobileOpen ? (
@@ -143,7 +145,7 @@ export default function Sidebar() {
         </button>
         <Link href="/" className="mobile-top-brand">
           <Image src="/iconsearch-logo-128.png" width={24} height={24} alt="IconSearch logo" priority style={{ borderRadius: '6px', flexShrink: 0 }} />
-          <span>Iconsearch</span>
+          <span>IconSearch</span>
         </Link>
         <button
           suppressHydrationWarning
@@ -168,12 +170,12 @@ export default function Sidebar() {
         />
       )}
 
-      <aside className={`app-sidebar ${mobileOpen ? 'open' : ''}`}>
+      <aside id="site-sidebar" className={`app-sidebar ${mobileOpen ? 'open' : ''}`}>
         {/* Brand Header */}
         <div style={{ padding: '20px 20px 12px', display: 'flex', alignItems: 'center', gap: '12px' }}>
           <Image src="/iconsearch-logo-128.png" width={32} height={32} alt="" priority />
           <Link href="/" style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text)', textDecoration: 'none', letterSpacing: '-0.5px', fontFamily: 'Inter, sans-serif' }}>
-            Iconsearch
+            IconSearch
           </Link>
         </div>
 
@@ -234,13 +236,14 @@ export default function Sidebar() {
 
 
         {/* Nav Links */}
-        <nav style={{ padding: '0 12px', display: 'flex', flexDirection: 'column', gap: '2px', marginBottom: '20px' }}>
+        <nav aria-label="Main navigation" style={{ padding: '0 12px', display: 'flex', flexDirection: 'column', gap: '2px', marginBottom: '20px' }}>
           {navLinks.map(({ label, href, Icon, color }) => {
             const isActive = pathname === href
             return (
               <Link
                 key={href}
                 href={href}
+                aria-current={isActive ? 'page' : undefined}
                 style={{
                   padding: '8px 12px',
                   borderRadius: '8px',
