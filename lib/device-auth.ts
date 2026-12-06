@@ -20,6 +20,7 @@ export type ExtensionProduct =
   | 'wordpress'
   | 'penpot'
   | 'sketch'
+  | 'obsidian'
 
 export function parseExtensionProduct(value: unknown): ExtensionProduct | null {
   return value === 'vscode' ||
@@ -36,7 +37,8 @@ export function parseExtensionProduct(value: unknown): ExtensionProduct | null {
     value === 'adobe' ||
     value === 'wordpress' ||
     value === 'penpot' ||
-    value === 'sketch'
+    value === 'sketch' ||
+    value === 'obsidian'
     ? value
     : null
 }

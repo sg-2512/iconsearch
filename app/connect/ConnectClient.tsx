@@ -37,6 +37,7 @@ const productNames: Record<string, string> = {
   wordpress: 'WordPress plugin',
   penpot: 'Penpot plugin',
   sketch: 'Sketch plugin',
+  obsidian: 'Obsidian plugin',
 }
 
 const productShortNames: Record<string, string> = {
@@ -55,6 +56,7 @@ const productShortNames: Record<string, string> = {
   wordpress: 'WordPress',
   penpot: 'Penpot',
   sketch: 'Sketch',
+  obsidian: 'Obsidian',
 }
 
 export default function ConnectClient({ product, code, authError }: ConnectClientProps) {
