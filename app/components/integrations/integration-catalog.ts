@@ -75,6 +75,7 @@ export type IntegrationConfig = {
   setup: string
   releaseTitle: string
   releaseText: string
+  launchText?: string
   screenshots?: Array<{ src: string; alt: string; title?: string; description?: string }>
 }
 
@@ -163,16 +164,17 @@ export const integrationCatalog: Record<IntegrationSlug, IntegrationConfig> = {
     mark: 'SK',
     status: 'Launching soon',
     statusTone: 'development',
+    primaryAction: { label: 'Download Sketch preview', href: '/sketch/IconSearch.sketchplugin.zip' },
     eyebrow: 'EDITABLE CANVAS ICONS',
     title: 'Place editable SVG icons directly into Sketch documents.',
-    description: 'Search across the live IconSearch catalog, refine by library and style, set color, size, and selection-relative placement, then insert a native editable SVG group.',
+    description: 'Connect a free IconSearch account, search the live catalog, refine by library and style, set color, size, and placement, then insert a native editable SVG group.',
     accent: '#f4b400',
     accentMuted: 'rgba(244, 180, 0, 0.16)',
     previewContext: 'IconSearch - Sketch plugin window',
     previewAction: 'Insert editable SVG',
     outputLabel: 'Sketch layer',
     output: 'lucide:house - SVG group - 64 px - #2563EB',
-    account: 'No IconSearch account',
+    account: 'Free IconSearch account required',
     dragAndDrop: false,
     styleControls: true,
     capabilities: ['Native editable SVG groups', 'Selection-aware placement', 'Local recent icons'],
@@ -180,13 +182,14 @@ export const integrationCatalog: Record<IntegrationSlug, IntegrationConfig> = {
       { title: 'Fast visual browsing', text: 'A compact three-column plugin window keeps mixed-library results, filters, selected preview, and styling controls visible without crowding the canvas.' },
       { title: 'Editable native output', text: 'Sanitized SVG is imported through Sketch\'s supported JavaScript API as an editable group rather than a flattened bitmap.' },
       { title: 'Predictable placement', text: 'Insert beside the current selection, centered over it, or at the page origin, then keep the new layer selected and visible.' },
-      { title: 'Small security surface', text: 'The plugin uses the public icon API, embeds no credentials, validates SVG in both runtime contexts, and stores recents only in the local webview.' },
+      { title: 'Account-based access', text: 'Connect a free IconSearch account through browser sign-in. The plugin contains no embedded API key, validates SVG in both runtime contexts, and stores recent icons locally.' },
     ],
-    workflow: ['Build the three-file .sketchplugin bundle', 'Install it on a macOS device with Sketch', 'Search and style an icon in the plugin window', 'Insert the editable SVG relative to the current selection'],
-    requirements: ['Node.js 22.13 or newer for development', 'A macOS device with a supported Sketch installation', 'A test Sketch document for native host validation'],
+    workflow: ['Install the .sketchplugin bundle in Sketch', 'Connect a free IconSearch account through browser sign-in', 'Search and style an icon in the plugin window', 'Insert the editable SVG relative to the current selection'],
+    requirements: ['A free IconSearch account', 'A macOS device with a supported Sketch installation', 'A test Sketch document for native host validation'],
     setup: 'cd sketch-plugin\nnpm install\nnpm run verify\nopen dist/IconSearch.sketchplugin',
     releaseTitle: 'Packaged for native Sketch host testing.',
     releaseText: 'The webview, dual SVG validation, native insertion command, tests, dependency audit, .sketchplugin bundle, and exact three-file release ZIP pass locally. A real Sketch host test, hosted updating JSON, release assets, and official plugin-directory submission remain before public availability.',
+    launchText: 'A preview build is available to download. Connect a free IconSearch account before searching. The official directory release is pending native macOS Sketch validation.',
   },
   'powerpoint-addin': {
     slug: 'powerpoint-addin',

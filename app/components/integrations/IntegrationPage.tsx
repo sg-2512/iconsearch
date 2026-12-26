@@ -540,7 +540,7 @@ export default function IntegrationPage({ config }: { config: IntegrationConfig 
           <p>
             {isLive
               ? config.releaseText
-              : `We are preparing IconSearch for ${config.platform} for a public marketplace release. Until then, search and customize the same icon catalog on IconSearch.`}
+              : config.launchText ?? `We are preparing IconSearch for ${config.platform} for a public marketplace release. Until then, search and customize the same icon catalog on IconSearch.`}
           </p>
         </div>
         <span className={styles.releaseBadge}>

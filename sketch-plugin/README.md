@@ -9,7 +9,8 @@ A native Sketch document plugin for searching the public IconSearch catalog and 
 - Exact color, quick swatches, 16-512 px sizing, and selection-relative placement.
 - Native editable SVG group insertion through Sketch's supported JavaScript API.
 - Recently inserted icons stored only in the local plugin webview.
-- No IconSearch account, API key, analytics, advertising, or payment code.
+- A free IconSearch account is required. Connect it through browser-based device sign-in; no user-managed API key is needed.
+- No analytics, advertising, or payment code.
 - Browser and native SVG validation, bounded metadata, secret checks, and package-content checks.
 
 ## Browser preview
