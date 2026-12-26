@@ -23,7 +23,7 @@ export async function requireAccountApiContext(): Promise<
   const { data, error } = await supabase.auth.getClaims()
   const userId = data?.claims?.sub
   if (error || typeof userId !== 'string') {
-    return { ok: false, response: accountJson({ error: 'Sign in to manage API keys.' }, { status: 401 }) }
+    return { ok: false, response: accountJson({ error: 'Sign in to manage your account.' }, { status: 401 }) }
   }
 
   return { ok: true, context: { admin, userId } }

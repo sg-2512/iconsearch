@@ -3,6 +3,8 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import Link from 'next/link'
 import JSZip from 'jszip'
+import { SEARCHABLE_ICON_COUNT } from '../../data/library-catalog'
+import styles from './logo-maker.module.css'
 import {
   ArrowLeft,
   RotateCcw,
@@ -536,21 +538,11 @@ export default function LogoMakerStudio({ initialIcons }: { initialIcons?: Studi
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', width: '100vw', background: '#09090b', color: '#f4f4f5', overflow: 'hidden', position: 'fixed', top: 0, left: 0, zIndex: 999 }}>
+    <div className={styles.studio}>
       
       {/* ── TOP HEADER / TOOLBAR ────────────────────────────────────────── */}
-      <header style={{
-        height: '56px',
-        borderBottom: '1px solid rgba(255,255,255,0.08)',
-        background: '#121215',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: '0 20px',
-        flexShrink: 0,
-        zIndex: 20,
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+      <header className={styles.toolbar}>
+        <div className={styles.brand}>
           <Link
             href="/free-svg-icons"
             style={{
@@ -572,7 +564,7 @@ export default function LogoMakerStudio({ initialIcons }: { initialIcons?: Studi
           </Link>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{
+            <span aria-hidden="true" style={{
               background: '#E41540',
               color: '#ffffff',
               fontWeight: 800,
@@ -584,17 +576,17 @@ export default function LogoMakerStudio({ initialIcons }: { initialIcons?: Studi
               alignItems: 'center',
               justifyContent: 'center',
             }}>+</span>
-            <span style={{ fontWeight: 800, fontSize: '16px', letterSpacing: '-0.02em', color: '#ffffff' }}>
-              Logo Builder
-            </span>
+            <h1 style={{ margin: 0, fontWeight: 800, fontSize: '16px', letterSpacing: '-0.02em', color: '#ffffff' }}>
+              App icon and logo maker
+            </h1>
           </div>
-          <span style={{ fontSize: '12px', color: 'rgba(255,255,255,0.4)', background: 'rgba(255,255,255,0.05)', padding: '2px 8px', borderRadius: '4px', fontFamily: 'var(--font-mono, monospace)' }}>
-            355,702 SVGs
+          <span className={styles.catalogCount} style={{ fontSize: '12px', color: 'rgba(255,255,255,0.65)', background: 'rgba(255,255,255,0.05)', padding: '2px 8px', borderRadius: '4px', fontFamily: 'var(--font-mono, monospace)' }}>
+            {SEARCHABLE_ICON_COUNT.toLocaleString('en-US')} SVGs
           </span>
         </div>
 
         {/* Center Canvas Tools */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div className={styles.canvasTools}>
           {/* Shape selector buttons */}
           <div style={{ display: 'flex', background: 'rgba(255,255,255,0.05)', borderRadius: '8px', padding: '3px', gap: '2px', border: '1px solid rgba(255,255,255,0.08)' }}>
             {[
@@ -607,6 +599,8 @@ export default function LogoMakerStudio({ initialIcons }: { initialIcons?: Studi
                 key={s.id}
                 onClick={() => setShape(s.id as any)}
                 title={s.label}
+                aria-label={s.label}
+                aria-pressed={shape === s.id}
                 style={{
                   background: shape === s.id ? '#E41540' : 'transparent',
                   color: shape === s.id ? '#ffffff' : 'rgba(255,255,255,0.6)',
@@ -653,6 +647,7 @@ export default function LogoMakerStudio({ initialIcons }: { initialIcons?: Studi
           <button
             onClick={() => setShowGrid(!showGrid)}
             title="Toggle background grid"
+            aria-pressed={showGrid}
             style={{
               background: showGrid ? 'rgba(228, 21, 64, 0.15)' : 'rgba(255,255,255,0.05)',
               color: showGrid ? '#E41540' : 'rgba(255,255,255,0.6)',
@@ -695,6 +690,7 @@ export default function LogoMakerStudio({ initialIcons }: { initialIcons?: Studi
 
           <button
             onClick={() => setExportMenuOpen(!exportMenuOpen)}
+            aria-expanded={exportMenuOpen}
             style={{
               background: '#E41540',
               border: 'none',
@@ -774,17 +770,14 @@ export default function LogoMakerStudio({ initialIcons }: { initialIcons?: Studi
       </header>
 
       {/* ── 3-COLUMN MAIN WORKSPACE ─────────────────────────────────────── */}
-      <div style={{ display: 'flex', flex: 1, height: 'calc(100vh - 56px)', overflow: 'hidden' }}>
+      <div className={styles.workspace}>
 
         {/* ── LEFT PANEL: ICON SEARCH & PICKER ──────────────────────────── */}
-        <aside style={{
-          width: '280px',
-          borderRight: '1px solid rgba(255,255,255,0.08)',
+        <aside aria-label="Icon library" className={styles.iconLibrary} style={{
           background: '#0d0d10',
           display: 'flex',
           flexDirection: 'column',
           flexShrink: 0,
-          height: '100%',
         }}>
           {/* Search Box & Library Filter */}
           <div style={{ padding: '14px 14px 10px', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
@@ -801,7 +794,8 @@ export default function LogoMakerStudio({ initialIcons }: { initialIcons?: Studi
               <Search size={14} color="rgba(255,255,255,0.4)" />
               <input
                 type="text"
-                placeholder="Search 355,702 icons..."
+                aria-label="Search icons"
+                placeholder="Search icons…"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 style={{
@@ -901,7 +895,7 @@ export default function LogoMakerStudio({ initialIcons }: { initialIcons?: Studi
         </aside>
 
         {/* ── CENTER PANEL: INTERACTIVE ARTBOARD CANVAS ─────────────────── */}
-        <main style={{
+        <main aria-label="Logo preview" className={styles.preview} style={{
           flex: 1,
           display: 'flex',
           alignItems: 'center',
@@ -912,7 +906,6 @@ export default function LogoMakerStudio({ initialIcons }: { initialIcons?: Studi
             : '#09090b',
           backgroundSize: '24px 24px',
           overflow: 'hidden',
-          height: '100%',
         }}>
           
           {/* Main Card Wrapper (Scaled according to Zoom) */}
@@ -1014,9 +1007,7 @@ export default function LogoMakerStudio({ initialIcons }: { initialIcons?: Studi
         </main>
 
         {/* ── RIGHT PANEL: DESIGN CONTROLS & INSPECTOR ──────────────────── */}
-        <aside style={{
-          width: '320px',
-          borderLeft: '1px solid rgba(255,255,255,0.08)',
+        <aside aria-label="Design and export settings" className={styles.inspector} style={{
           background: '#0d0d10',
           display: 'flex',
           flexDirection: 'column',
@@ -1024,7 +1015,6 @@ export default function LogoMakerStudio({ initialIcons }: { initialIcons?: Studi
           overflowY: 'auto',
           padding: '20px',
           gap: '24px',
-          height: '100%',
         }}>
           
           {/* 1. Materials / Presets */}

@@ -5,7 +5,8 @@ Search the live IconSearch catalog from Chrome, then copy, drag, or download ico
 ## What it does
 
 - Connects to a free IconSearch account through the secure browser device flow.
-- Searches `https://iconsearch.info/api/extension/icon-search`.
+- Searches `https://www.iconsearch.info/api/extension/icon-search`.
+- Filters results by individual icon library, style, and commercial-use eligibility.
 - Copies a PNG graphic, raw SVG markup, or online SVG URLs.
 - Drags icons into editors such as Google Docs as PNG image files, while keeping SVG markup available for apps that understand it.
 - Pins favorite icons for quick reuse.

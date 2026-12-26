@@ -1,13 +1,12 @@
 import Link from 'next/link'
-import { icons } from '../../lib/icons'
-import { SEARCHABLE_ICON_COUNT } from '../../data/library-catalog'
-import { createPageMetadata } from '../../lib/seo'
-import { getDynamicYear, getFormattedCurrentMonthYear } from '../../lib/date'
+import { allLibraries, SEARCHABLE_ICON_COUNT } from '../../data/library-catalog'
+import { createPageMetadata, generateBreadcrumbSchema } from '../../lib/seo'
+
+const libraries = [...allLibraries].sort((a, b) => a.name.localeCompare(b.name, 'en'))
 
 export function generateMetadata() {
-  const year = getDynamicYear()
   return createPageMetadata({
-    title: `IconSearch Directory (${year}) — Icon Libraries, Guides and Tools`,
+    title: 'Site Directory — SVG Icon Libraries, Guides and Tools',
     description: 'Browse every IconSearch icon library, framework guide, search tool, logo maker, and open-source license resource.',
     path: '/directory',
     keywords: [
@@ -22,33 +21,29 @@ export function generateMetadata() {
 }
 
 export default function DirectoryPage() {
-  const lastUpdated = getFormattedCurrentMonthYear()
+  const breadcrumbs = generateBreadcrumbSchema([
+    { name: 'Home', url: '/' },
+    { name: 'Site directory', url: '/directory' },
+  ])
 
   return (
-    <main style={{ maxWidth: '1200px', margin: '0 auto', padding: '40px 48px' }}>
+    <main style={{ maxWidth: '1200px', margin: '0 auto', padding: '40px clamp(16px, 4vw, 48px)' }}>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbs) }} />
       
       {/* Breadcrumb */}
-      <nav style={{ display: 'flex', gap: '8px', fontSize: '13px', fontFamily: 'JetBrains Mono, monospace', marginBottom: '24px' }}>
+      <nav aria-label="Breadcrumb" style={{ display: 'flex', gap: '8px', fontSize: '13px', fontFamily: 'JetBrains Mono, monospace', marginBottom: '24px' }}>
         <Link href="/" style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>Home</Link>
         <span style={{ color: 'var(--text-dim)' }}>/</span>
-        <span style={{ color: 'var(--accent)' }}>Directory</span>
+        <span aria-current="page" style={{ color: 'var(--accent)' }}>Directory</span>
       </nav>
 
       {/* Hero */}
       <section style={{ margin: '0 0 48px', paddingBottom: '48px', borderBottom: '1px solid var(--border)' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '12px' }}>
-          <div style={{ fontSize: '12px', color: 'var(--accent)', fontFamily: 'JetBrains Mono, monospace', letterSpacing: '2px' }}>
-            SITE DIRECTORY
-          </div>
-          <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'JetBrains Mono, monospace', background: 'var(--bg-card)', border: '1px solid var(--border)', padding: '4px 12px', borderRadius: '999px' }}>
-            Last updated: {lastUpdated}
-          </div>
-        </div>
         <h1 style={{ fontSize: 'clamp(36px, 5vw, 56px)', fontWeight: 800, lineHeight: 1.1, marginBottom: '24px' }}>
-          Explore the Full Site
+          IconSearch site directory
         </h1>
         <p style={{ color: 'var(--text-muted)', fontSize: '16px', maxWidth: '600px', lineHeight: 1.8 }}>
-          A complete index of every icon library, framework guide, search tool, logo maker, and license resource available on IconSearch.
+          Find an icon library, learn how to use SVGs in your framework, or open an IconSearch tool.
         </p>
       </section>
 
@@ -64,22 +59,11 @@ export default function DirectoryPage() {
             <Link href="/icon-search" style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '14px' }}>Search All Icons ({SEARCHABLE_ICON_COUNT.toLocaleString('en-US')})</Link>
             <Link href="/logo-maker" style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '14px' }}>Logo & App Icon Maker</Link>
             <Link href="/free-svg-icons" style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '14px' }}>Browse All Libraries</Link>
+            <Link href="/categories" style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '14px' }}>Browse Icon Categories</Link>
+            <Link href="/compare" style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '14px' }}>Compare Icon Libraries</Link>
             <Link href="/stats" style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '14px' }}>Global Statistics</Link>
             <Link href="/licenses" style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '14px' }}>Open Source License Guide</Link>
-          </div>
-        </section>
-
-        {/* Icon Libraries */}
-        <section>
-          <h2 style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'JetBrains Mono, monospace', letterSpacing: '1px', marginBottom: '20px', borderBottom: '1px solid var(--border)', paddingBottom: '8px' }}>
-            ICON LIBRARIES
-          </h2>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            {icons.map(icon => (
-              <Link key={icon.slug} href={`/icons/${icon.slug}`} style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '14px' }}>
-                {icon.name} Guide
-              </Link>
-            ))}
+            <Link href="/blog" style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '14px' }}>Blog</Link>
           </div>
         </section>
 
@@ -110,10 +94,21 @@ export default function DirectoryPage() {
             <Link href="/figma-plugin" style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '14px' }}>Figma Plugin</Link>
             <Link href="/chrome-extension" style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '14px' }}>Chrome Extension</Link>
             <Link href="/framer-plugin" style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '14px' }}>Framer Plugin</Link>
+            <Link href="/framer-template" style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '14px' }}>Framer Portfolio Template</Link>
+            <Link href="/webflow-extension" style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '14px' }}>Webflow Designer Extension</Link>
+            <Link href="/canva-app" style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '14px' }}>Canva App</Link>
+            <Link href="/adobe-plugin" style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '14px' }}>Adobe Express Add-on</Link>
             <Link href="/raycast-extension" style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '14px' }}>Raycast Extension</Link>
             <Link href="/jetbrains-plugin" style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '14px' }}>JetBrains Plugin</Link>
             <Link href="/penpot-plugin" style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '14px' }}>Penpot Plugin</Link>
             <Link href="/sketch-plugin" style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '14px' }}>Sketch Plugin</Link>
+            <Link href="/obsidian-plugin" style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '14px' }}>Obsidian Plugin</Link>
+            <Link href="/tailwind-plugin" style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '14px' }}>Tailwind Plugin</Link>
+            <Link href="/storybook-addon" style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '14px' }}>Storybook Add-on</Link>
+            <Link href="/shopify-extension" style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '14px' }}>Shopify Extension</Link>
+            <Link href="/wordpress-plugin" style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '14px' }}>WordPress Plugin</Link>
+            <Link href="/powerpoint-addin" style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '14px' }}>PowerPoint Add-in</Link>
+            <Link href="/google-slides-addon" style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '14px' }}>Google Slides Add-on</Link>
           </div>
         </section>
 
@@ -132,6 +127,18 @@ export default function DirectoryPage() {
 
       </div>
 
+      <section style={{ marginTop: '48px' }} aria-labelledby="directory-libraries">
+        <h2 id="directory-libraries">Icon libraries</h2>
+        <ul style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))', gap: '12px 24px', listStyle: 'none', padding: 0, marginTop: '16px' }}>
+          {libraries.map((library) => (
+            <li key={library.slug}>
+              <Link href={`/icons/${library.slug}`} prefetch={false} style={{ color: 'var(--text-muted)', fontSize: '14px' }}>
+                {library.name}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
     </main>
   )
 }

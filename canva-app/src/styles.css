@@ -1,29 +1,40 @@
 html,
-body,
-#root {
-  min-height: 100%;
-}
-
-html,
 body {
   margin: 0;
 }
 
-body {
-  min-width: 240px;
-}
-
 .app-shell {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-kit-space-200);
   min-height: 100vh;
+  /* Canva supplies the leading inset outside the app iframe. */
+  padding-block: var(--ui-kit-space-200);
+  padding-inline-end: var(--ui-kit-space-200);
   color: var(--ui-kit-color-content-fg);
   background: var(--ui-kit-elevation-surface-bg);
 }
 
-.selected-icon-panel {
-  padding-block: var(--ui-kit-space-100);
-  background: var(--ui-kit-elevation-surface-bg);
+.icon-thumbnail {
+  min-width: 0;
+  border-radius: var(--ui-kit-space-100);
+  background: var(--ui-kit-color-ui-neutral-subtle-bg);
+  /* Keep dark SVG artwork legible without recoloring the original asset. */
+  background: light-dark(
+    var(--ui-kit-color-ui-neutral-subtle-bg),
+    color-mix(in srgb, var(--ui-kit-color-content-fg) 80%, var(--ui-kit-elevation-surface-bg))
+  );
 }
 
-.load-more-sentinel {
-  width: 100%;
+.selected-icon-panel {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.account-footer {
+  margin-block-start: auto;
+  padding-block-start: var(--ui-kit-space-200);
+  border-block-start: 1px solid var(--ui-kit-color-ui-border);
+  overflow-wrap: anywhere;
 }

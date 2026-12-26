@@ -1,11 +1,11 @@
 import React from 'react'
 import Link from 'next/link'
 import { getAllCategories } from '../../lib/categories'
-import { createPageMetadata, generateBreadcrumbSchema } from '../../lib/seo'
+import { createPageMetadata, generateBreadcrumbSchema, SITE_URL } from '../../lib/seo'
 
 export const metadata = createPageMetadata({
-  title: 'Icon Categories Directory (2026) — 25 High-Intent SVG Taxonomies',
-  description: 'Browse 355,000+ vector SVG icons organized across 25 curated categories including AI, Commerce, Security, Arrows, Media, Development, and Healthcare.',
+  title: 'Browse SVG Icons by Category',
+  description: 'Find SVG icons for arrows, commerce, security, media, and more. Browse categories and check the source license before exporting an icon.',
   path: '/categories',
   keywords: [
     'svg icon categories',
@@ -36,7 +36,7 @@ export default function CategoriesIndexPage() {
     '@type': 'CollectionPage',
     name: 'IconSearch Categories Directory',
     description: 'Explore 25 curated vector icon categories spanning 355,000+ SVG icons from 229 open-source libraries.',
-    url: 'https://iconsearch.info/categories',
+    url: `${SITE_URL}/categories`,
     mainEntity: {
       '@type': 'ItemList',
       numberOfItems: categories.length,
@@ -44,7 +44,7 @@ export default function CategoriesIndexPage() {
         '@type': 'ListItem',
         position: idx + 1,
         name: cat.name,
-        url: `https://iconsearch.info/categories/${cat.slug}`,
+        url: `${SITE_URL}/categories/${cat.slug}`,
       })),
     },
   }

@@ -8,7 +8,7 @@ export function generateMetadata() {
   const year = getDynamicYear()
   return createPageMetadata({
     title: `Free App Icon Maker & SVG Logo Generator (${year}) — 355k+ Symbols`,
-    description: 'Create custom iOS & Android app icons, website favicons, and vector SVG logos for free. Customize background shapes, squircle radius, gradients, padding, and export multi-size PNG, SVG, ICO.',
+    description: 'Create app icons, website favicons, and SVG logos. Adjust shapes, colors, gradients, and padding, then export SVG, PNG, or a ZIP asset pack.',
     path: '/logo-maker',
     keywords: [
       'app icons',

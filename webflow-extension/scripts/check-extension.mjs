@@ -43,7 +43,7 @@ const canonical900 = await readFile(resolve(root, "../public/iconsearch-logomark
 
 assert(manifest.name === "IconSearch", "webflow.json must use the IconSearch product name");
 assert(manifest.apiVersion === "2", "webflow.json must target Designer API version 2");
-assert(manifest.size === "comfortable", "extension must use Webflow's comfortable panel size");
+assert(manifest.size === "comfortable", "extension must start at Webflow's comfortable panel size before resizing");
 assert(manifest.publicDir === "public", "extension must publish the public directory");
 assert(packageJson.private === true, "extension package must remain private");
 assert(
@@ -51,8 +51,8 @@ assert(
   "local development must use Webflow CLI so the Designer API bridge is available"
 );
 
-assert(html.includes('src="./index.js"'), "index.html must use a relative script path");
-assert(html.includes('href="./index.css"'), "index.html must use the generated relative stylesheet");
+assert(/src="\.\/index\.js(?:\?v=[\w-]+)?"/.test(html), "index.html must use a relative script path");
+assert(/href="\.\/index\.css(?:\?v=[\w-]+)?"/.test(html), "index.html must use the generated relative stylesheet");
 assert(!html.includes("style.css"), "index.html must not load a stale duplicate stylesheet");
 assert(!/<\/?(?:html|head|body)\b/i.test(html), "index.html must contain body contents only");
 
@@ -106,7 +106,8 @@ for (const pattern of secretPatterns) {
 }
 
 assert(
-  appSource.includes("https://iconsearch.info/api/extension/icon-search"),
+  svgSource.includes('ICONSEARCH_ORIGIN = "https://www.iconsearch.info"') &&
+    appSource.includes('`${ICONSEARCH_ORIGIN}/api/extension/icon-search`'),
   "extension must use production IconSearch endpoint"
 );
 

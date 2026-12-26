@@ -1,9 +1,9 @@
 <?php
 /**
- * Plugin Name:       IconSearch Studio - Inline SVG Icons
- * Plugin URI:        https://iconsearch.info/wordpress-plugin
+ * Plugin Name:       IconSearch Studio – Inline SVG Icons
+ * Plugin URI:        https://www.iconsearch.info/wordpress-plugin
  * Description:       Search, customize, and insert editable SVG icons in the WordPress block editor.
- * Version:           0.2.0
+ * Version:           0.2.4
  * Requires at least: 6.3
  * Requires PHP:      7.4
  * Author:            IconSearch
@@ -19,8 +19,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'ICONSEARCH_PLUGIN_VERSION', '0.2.0' );
-define( 'ICONSEARCH_API_BASE', 'https://iconsearch.info' );
+define( 'ICONSEARCH_PLUGIN_VERSION', '0.2.4' );
+define( 'ICONSEARCH_API_BASE', 'https://www.iconsearch.info' );
 define( 'ICONSEARCH_SESSION_META_KEY', '_iconsearch_wordpress_session' );
 define( 'ICONSEARCH_REST_NAMESPACE', 'iconsearch/v1' );
 
@@ -63,7 +63,7 @@ function iconsearch_enqueue_block_editor_assets() {
 			array(
 				'restPath'  => '/' . ICONSEARCH_REST_NAMESPACE,
 				'nonce'     => wp_create_nonce( 'wp_rest' ),
-				'homepage'  => 'https://iconsearch.info',
+				'homepage'  => ICONSEARCH_API_BASE,
 				'privacy'   => 'https://iconsearch.info/privacy-policy',
 				'terms'     => 'https://iconsearch.info/terms',
 				'version'   => ICONSEARCH_PLUGIN_VERSION,
@@ -199,7 +199,7 @@ function iconsearch_encrypt_token( $token ) {
 	if ( ! function_exists( 'openssl_encrypt' ) ) {
 		return new WP_Error(
 			'iconsearch_encryption_unavailable',
-			__( 'OpenSSL is required to store the IconSearch session securely.', 'iconsearch' ),
+			__( 'OpenSSL is required to store the IconSearch session securely.', 'iconsearch-studio-inline-svg-icons' ),
 			array( 'status' => 500 )
 		);
 	}
@@ -209,7 +209,7 @@ function iconsearch_encrypt_token( $token ) {
 	} catch ( Exception $error ) {
 		return new WP_Error(
 			'iconsearch_random_unavailable',
-			__( 'Secure random bytes are unavailable on this server.', 'iconsearch' ),
+			__( 'Secure random bytes are unavailable on this server.', 'iconsearch-studio-inline-svg-icons' ),
 			array( 'status' => 500 )
 		);
 	}
@@ -227,7 +227,7 @@ function iconsearch_encrypt_token( $token ) {
 	if ( false === $ciphertext || 16 !== strlen( $tag ) ) {
 		return new WP_Error(
 			'iconsearch_encryption_failed',
-			__( 'The IconSearch session could not be encrypted.', 'iconsearch' ),
+			__( 'The IconSearch session could not be encrypted.', 'iconsearch-studio-inline-svg-icons' ),
 			array( 'status' => 500 )
 		);
 	}
@@ -358,7 +358,7 @@ function iconsearch_remote_json( $method, $path, $body = array(), $token = '', $
 	if ( is_wp_error( $response ) ) {
 		return new WP_Error(
 			'iconsearch_service_unavailable',
-			__( 'IconSearch could not be reached. Check the site connection and try again.', 'iconsearch' ),
+			__( 'IconSearch could not be reached. Check the site connection and try again.', 'iconsearch-studio-inline-svg-icons' ),
 			array( 'status' => 502 )
 		);
 	}
@@ -410,7 +410,7 @@ function iconsearch_rest_auth_start() {
 	if ( $result['status'] < 200 || $result['status'] >= 300 ) {
 		return new WP_Error(
 			'iconsearch_sign_in_start_failed',
-			sanitize_text_field( (string) ( $result['payload']['error'] ?? __( 'Could not start IconSearch sign-in.', 'iconsearch' ) ) ),
+			sanitize_text_field( (string) ( $result['payload']['error'] ?? __( 'Could not start IconSearch sign-in.', 'iconsearch-studio-inline-svg-icons' ) ) ),
 			array( 'status' => $result['status'] ?: 502 )
 		);
 	}
@@ -445,7 +445,7 @@ function iconsearch_rest_auth_status( WP_REST_Request $request ) {
 	if ( strlen( $token ) < 32 || 'wordpress' !== ( $raw_access['product'] ?? '' ) ) {
 		return new WP_Error(
 			'iconsearch_invalid_session',
-			__( 'IconSearch returned an incomplete WordPress session.', 'iconsearch' ),
+			__( 'IconSearch returned an incomplete WordPress session.', 'iconsearch-studio-inline-svg-icons' ),
 			array( 'status' => 502 )
 		);
 	}
@@ -503,7 +503,7 @@ function iconsearch_rest_icons( WP_REST_Request $request ) {
 	if ( ! $session ) {
 		return new WP_Error(
 			'iconsearch_sign_in_required',
-			__( 'Connect an IconSearch account before searching icons.', 'iconsearch' ),
+			__( 'Connect an IconSearch account before searching icons.', 'iconsearch-studio-inline-svg-icons' ),
 			array( 'status' => 401 )
 		);
 	}
@@ -554,7 +554,7 @@ function iconsearch_rest_svg( WP_REST_Request $request ) {
 	if ( ! $session ) {
 		return new WP_Error(
 			'iconsearch_sign_in_required',
-			__( 'Connect an IconSearch account before inserting icons.', 'iconsearch' ),
+			__( 'Connect an IconSearch account before inserting icons.', 'iconsearch-studio-inline-svg-icons' ),
 			array( 'status' => 401 )
 		);
 	}
@@ -578,7 +578,7 @@ function iconsearch_rest_svg( WP_REST_Request $request ) {
 	if ( is_wp_error( $response ) ) {
 		return new WP_Error(
 			'iconsearch_svg_unavailable',
-			__( 'The selected SVG could not be downloaded.', 'iconsearch' ),
+			__( 'The selected SVG could not be downloaded.', 'iconsearch-studio-inline-svg-icons' ),
 			array( 'status' => 502 )
 		);
 	}
@@ -590,7 +590,7 @@ function iconsearch_rest_svg( WP_REST_Request $request ) {
 	if ( $status < 200 || $status >= 300 ) {
 		return new WP_Error(
 			'iconsearch_svg_failed',
-			__( 'The selected icon is temporarily unavailable.', 'iconsearch' ),
+			__( 'The selected icon is temporarily unavailable.', 'iconsearch-studio-inline-svg-icons' ),
 			array( 'status' => $status ?: 502 )
 		);
 	}
@@ -599,7 +599,7 @@ function iconsearch_rest_svg( WP_REST_Request $request ) {
 	if ( '' === $svg ) {
 		return new WP_Error(
 			'iconsearch_invalid_svg',
-			__( 'The selected icon did not return valid SVG markup.', 'iconsearch' ),
+			__( 'The selected icon did not return valid SVG markup.', 'iconsearch-studio-inline-svg-icons' ),
 			array( 'status' => 502 )
 		);
 	}
@@ -639,11 +639,11 @@ function iconsearch_add_privacy_policy_content() {
 
 	$content = wp_kses_post(
 		'<p>' .
-		__( 'When an authorized editor connects and uses IconSearch, the plugin sends the search text, selected filters, and IconSearch session token to iconsearch.info. The token is encrypted before it is stored in that editor&#8217;s WordPress user metadata. No visitor data or published post content is sent to IconSearch.', 'iconsearch' ) .
+		__( 'When an authorized editor connects and uses IconSearch, the plugin sends the search text, selected filters, and IconSearch session token to www.iconsearch.info. The token is encrypted before it is stored in that editor&#8217;s WordPress user metadata. No visitor data or published post content is sent to IconSearch.', 'iconsearch-studio-inline-svg-icons' ) .
 		'</p><p>' .
 		sprintf(
 			/* translators: 1: Terms link. 2: Privacy Policy link. */
-			__( 'IconSearch service: <a href="%1$s">Terms</a> and <a href="%2$s">Privacy Policy</a>.', 'iconsearch' ),
+			__( 'IconSearch service: <a href="%1$s">Terms</a> and <a href="%2$s">Privacy Policy</a>.', 'iconsearch-studio-inline-svg-icons' ),
 			esc_url( 'https://iconsearch.info/terms' ),
 			esc_url( 'https://iconsearch.info/privacy-policy' )
 		) .

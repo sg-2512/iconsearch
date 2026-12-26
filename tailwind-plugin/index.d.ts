@@ -12,7 +12,7 @@ export type IconSearchTailwindOptions = {
    */
   scale?: number | string;
   /**
-   * Icon URL source. `iconify` gives broad coverage; `iconsearch` points at IconSearch preview paths.
+   * Icon URL source. Defaults to IconSearch. Select `iconify` to use the Iconify CDN.
    */
   source?: IconSource;
   /**

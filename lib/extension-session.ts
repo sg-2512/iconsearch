@@ -12,7 +12,7 @@ type ProductSession = {
   revoked_at: string | null
 }
 
-export async function readExtensionSession(request: Request) {
+export async function readExtensionSession(request: Request, { includeEmail = true } = {}) {
   const token = getBearerToken(request)
   const admin = createSupabaseAdminClient()
   if (!token || !admin) return null
@@ -83,7 +83,7 @@ export async function readExtensionSession(request: Request) {
   if (!entitlement || entitlement.status !== 'active') return null
   if (entitlement.expires_at && new Date(entitlement.expires_at).getTime() <= Date.now()) return null
 
-  const { data: userResult } = await admin.auth.admin.getUserById(session.user_id)
+  const user = includeEmail ? (await admin.auth.admin.getUserById(session.user_id)).data.user : null
 
   const seenAt = new Date().toISOString()
   if (sessionKind === 'api-key') {
@@ -95,9 +95,10 @@ export async function readExtensionSession(request: Request) {
 
   return {
     admin,
+    sessionKind,
     session,
     scopes,
     entitlement,
-    email: userResult.user?.email || '',
+    email: user?.email || '',
   }
 }

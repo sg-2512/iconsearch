@@ -1,6 +1,6 @@
 {
   "name": "@iconsearch/mcp-server",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "description": "Project-aware icon search, SVG retrieval, memory, and repository audits for MCP coding agents.",
   "license": "MIT",
@@ -45,8 +45,8 @@
     "access": "public"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.17.0",
-    "zod": "^3.25.0"
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

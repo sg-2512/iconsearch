@@ -40,8 +40,8 @@ assert(main.includes("addRibbonIcon"), "main.js must add a ribbon icon");
 assert(main.includes("getActiveViewOfType(MarkdownView)"), "main.js must insert into the active Markdown editor");
 assert(main.includes("IconSearch Icons"), "main.js must save SVGs into the vault");
 assert(
-  main.includes("https://iconsearch.info") && main.includes("/api/icons"),
-  "main.js must use the IconSearch public API",
+  main.includes('const API_BASE = "https://www.iconsearch.info";') && main.includes("/api/extension/icon-search"),
+  "main.js must use the authenticated IconSearch API",
 );
 assert(main.includes("application/x-iconsearch-obsidian-icon"), "main.js must support drag-and-drop");
 assert(!main.includes("localStorage"), "plugin should not persist tokens or user data in localStorage");

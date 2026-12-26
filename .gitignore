@@ -20,6 +20,7 @@ node_modules/
 /scratch/
 /.cache/
 /.codex-dev/
+/.codex-tmp/
 
 
 # next.js

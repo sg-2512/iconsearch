@@ -171,10 +171,9 @@ export default function HomeExperience({ initialLibraries, recentItems }: HomeEx
     <main className={styles.page}>
       <section className={styles.hero}>
         <div className={styles.heroContent}>
-          <p className={styles.kicker}>100% Free Forever · 229 Open-Source Libraries · 355,000+ SVGs</p>
-          <h1 className={styles.heroTitle}>Find your icon sets.</h1>
+          <h1 className={styles.heroTitle}>Find free SVG icons</h1>
           <p className={styles.heroLead}>
-            Search a single index of 355,000+ free SVG icons across 229 open-source icon sets. 100% free forever with no search quotas or paywalls. Customize strokes, colors, and transforms, then export clean SVG, React, Vue, or Tailwind code in one click.
+            Search open-source icon libraries in one place. Filter by style or license, customize size and color, then download an SVG or copy code for React, Vue, Svelte, or Tailwind.
           </p>
 
           <HomeSearch />
@@ -186,9 +185,9 @@ export default function HomeExperience({ initialLibraries, recentItems }: HomeEx
           </div>
 
           <div className={styles.trustRow} aria-label="IconSearch benefits">
-            <span><Check size={15} aria-hidden="true" /> 100% Free Forever (No Paywalls)</span>
-            <span><Check size={15} aria-hidden="true" /> 355,000+ Commercial-Safe SVGs</span>
-            <span><Check size={15} aria-hidden="true" /> React, Vue, Svelte & Tailwind</span>
+            <span><Check size={15} aria-hidden="true" /> Free SVG downloads</span>
+            <span><Check size={15} aria-hidden="true" /> License filters and source links</span>
+            <span><Check size={15} aria-hidden="true" /> React, Vue, Svelte &amp; Tailwind</span>
           </div>
         </div>
 
@@ -273,8 +272,7 @@ export default function HomeExperience({ initialLibraries, recentItems }: HomeEx
 
       <section className={styles.pathSection} aria-labelledby="path-heading">
         <div className={styles.pathHeader}>
-          <p className={styles.kicker}>A CLEARER DECISION PATH</p>
-          <h2 id="path-heading">Do the next useful thing.</h2>
+          <h2 id="path-heading">Find, customize, or browse icons</h2>
           <p>Whether you know the icon you need or the library you want, start from the question in front of you.</p>
         </div>
 
@@ -337,8 +335,7 @@ export default function HomeExperience({ initialLibraries, recentItems }: HomeEx
       <section className={styles.resourcesSection} aria-label="Recent resources">
 
         <article className={styles.resourcePanel}>
-          <p className={styles.kicker}>FROM THE GUIDE</p>
-          <h2>Guides & insights for modern icon sets.</h2>
+          <h2>Icon guides and tutorials</h2>
           <div className={styles.articleList}>
             {recentItems.slice(0, 3).map((item) => (
               <Link key={item.href} href={item.href}>
@@ -348,7 +345,7 @@ export default function HomeExperience({ initialLibraries, recentItems }: HomeEx
               </Link>
             ))}
           </div>
-          <Link href="/directory" className={styles.resourceFooter}>Browse all guides & resources <ArrowRight size={15} aria-hidden="true" /></Link>
+          <Link href="/blog" className={styles.resourceFooter}>Browse all icon guides <ArrowRight size={15} aria-hidden="true" /></Link>
         </article>
       </section>
 

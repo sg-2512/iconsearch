@@ -21,6 +21,7 @@ import styles from './agents.module.css'
 
 const installCommand = 'codex mcp add iconsearch -- npx -y @iconsearch/mcp-server'
 const npmPackageUrl = 'https://www.npmjs.com/package/@iconsearch/mcp-server'
+const agensiSkillUrl = 'https://www.agensi.io/skills/iconsearch-agent'
 const packageVersion = '0.2.0'
 
 export const metadata: Metadata = createPageMetadata({
@@ -82,10 +83,13 @@ export default function AgentsPage() {
           save approved SVGs with your code, and keep every screen visually consistent.
         </p>
         <div className={styles.actions}>
-          <Link className={styles.primaryAction} href="/account#api-keys">Generate API key <ArrowRight size={17} /></Link>
+          <a className={styles.primaryAction} href="/account#api-keys">Generate API key <ArrowRight size={17} /></a>
           <Link className={styles.secondaryAction} href="/docs/agents">Read the setup guide</Link>
           <a className={styles.secondaryAction} href={npmPackageUrl} target="_blank" rel="noopener noreferrer">
             View npm package <ExternalLink size={15} />
+          </a>
+          <a className={styles.secondaryAction} href={agensiSkillUrl} target="_blank" rel="noopener noreferrer">
+            View paid skill on Agensi <ExternalLink size={15} aria-hidden="true" />
           </a>
         </div>
 
@@ -165,7 +169,7 @@ export default function AgentsPage() {
           <h2>Give your coding agent better visual judgment.</h2>
         </div>
         <div className={styles.actions}>
-          <Link className={styles.primaryAction} href="/account#api-keys"><KeyRound size={17} /> Generate API key</Link>
+          <a className={styles.primaryAction} href="/account#api-keys"><KeyRound size={17} /> Generate API key</a>
           <Link className={styles.darkSecondaryAction} href="/docs/agents"><Braces size={17} /> Open guide</Link>
         </div>
       </section>

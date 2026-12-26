@@ -1,58 +1,122 @@
 {
-  "app_name": {
-    "defaultMessage": "IconSearch",
-    "description": "Name of the app"
+  "//Rxlf": {
+    "defaultMessage": "Commercial-use licenses only",
+    "description": "Filter label for icons with licenses that allow commercial use."
   },
-  "header_title": {
-    "defaultMessage": "Search icons",
-    "description": "Main title heading in app header bar"
+  "3TP3+X": {
+    "defaultMessage": "IconSearch is free. Connect to add icons.",
+    "description": "Footer monetization status for guests who can search without an account."
   },
-  "connect_heading": {
-    "defaultMessage": "Connect your IconSearch account",
-    "description": "Heading text displayed on the account authorization panel"
+  "5SmLI1": {
+    "defaultMessage": "Icon library",
+    "description": "Label for the icon library filter."
   },
-  "connect_description": {
-    "defaultMessage": "Search and insert 355,000+ open-source vector SVG icons in Canva.",
-    "description": "Subtext explaining app capabilities before sign in"
+  "5mXiLQ": {
+    "defaultMessage": "Connect IconSearch to add",
+    "description": "Button that connects an IconSearch account before adding the selected icon."
   },
-  "btn_start_signin": {
-    "defaultMessage": "Start sign-in",
-    "description": "Button to initiate browser-based account sign in"
+  "8DGIi2": {
+    "defaultMessage": "Load more icons",
+    "description": "Button label that loads the next page of icon search results."
   },
-  "btn_complete": {
-    "defaultMessage": "Complete",
-    "description": "Button to complete and check sign in status"
+  "8fg0Lx": {
+    "defaultMessage": "Could not connect your IconSearch account. Try again.",
+    "description": "Error shown when IconSearch authorization fails."
   },
-  "btn_connect": {
-    "defaultMessage": "Connect",
-    "description": "Header button to start account connection"
+  "BkXGjE": {
+    "defaultMessage": "Add to design",
+    "description": "Button that adds the selected icon to the Canva design."
   },
-  "btn_sign_out": {
-    "defaultMessage": "Sign out",
-    "description": "Header button to disconnect account session"
+  "Bmhor2": {
+    "defaultMessage": "The selected icon was added to your design.",
+    "description": "Success notification shown after an icon is added to the design."
   },
-  "search_placeholder": {
-    "defaultMessage": "Search home, arrow, logo...",
-    "description": "Placeholder text inside icon search input"
+  "FGIuxb": {
+    "defaultMessage": "Select {icon} from {library}",
+    "description": "Accessible label for selecting an icon result by name and library."
   },
-  "label_all_libraries": {
-    "defaultMessage": "All libraries (355,000+ icons)",
-    "description": "Default select option searching across all icon collections"
+  "Ny0NHX": {
+    "defaultMessage": "Checking IconSearch access…",
+    "description": "Footer status while retrieving the connected IconSearch account."
   },
-  "label_commercial_safe": {
-    "defaultMessage": "Commercial-safe",
-    "description": "Checkbox label filtering for open-source commercial safe licenses"
+  "PMq9nE": {
+    "defaultMessage": "Could not load more icons. Try again.",
+    "description": "Error shown when the next page of icon results fails to load."
   },
-  "btn_insert_selected": {
-    "defaultMessage": "Insert selected icon",
-    "description": "Button to add selected vector SVG icon onto Canva design canvas"
+  "PWqrAT": {
+    "defaultMessage": "All libraries",
+    "description": "Option label that searches every available icon library."
   },
-  "status_inserting": {
-    "defaultMessage": "Inserting...",
-    "description": "Button loading state text during canvas upload"
+  "UGYYd3": {
+    "defaultMessage": "{count, number} matching icons",
+    "description": "Status message showing the number of icon results that match the current filters."
   },
-  "empty_search": {
-    "defaultMessage": "No icons found.",
-    "description": "Text shown when search query yields zero results"
+  "VB+gId": {
+    "defaultMessage": "Manage IconSearch account",
+    "description": "Footer link to the IconSearch account management page."
+  },
+  "XOgWab": {
+    "defaultMessage": "Connected as {email}",
+    "description": "Account details for the connected IconSearch account."
+  },
+  "XaJ60C": {
+    "defaultMessage": "Open source",
+    "description": "Fallback license label for an open-source icon."
+  },
+  "adWfRK": {
+    "defaultMessage": "Searching…",
+    "description": "Short status message shown while icon results are loading."
+  },
+  "b9tucH": {
+    "defaultMessage": "The icon could not be added. Try again.",
+    "description": "Error shown when an icon cannot be inserted into a Canva design."
+  },
+  "d66rrA": {
+    "defaultMessage": "IconSearch icon",
+    "description": "Asset name assigned to an icon uploaded to the user's Canva design."
+  },
+  "dKzCDG": {
+    "defaultMessage": "Try home, arrow, or logo",
+    "description": "Example queries shown inside the icon search field."
+  },
+  "duEFs8": {
+    "defaultMessage": "{library} · {license}",
+    "description": "Library and license of the selected icon. Both are proper names."
+  },
+  "fdRB7e": {
+    "defaultMessage": "No icons found. Try another search.",
+    "description": "Empty state shown when no icons match the current filters."
+  },
+  "iylvSm": {
+    "defaultMessage": "Retry search",
+    "description": "Button that retries the current icon search after a failed request."
+  },
+  "k2Cfoz": {
+    "defaultMessage": "Search",
+    "description": "Label for the icon search field."
+  },
+  "o0wANc": {
+    "defaultMessage": "Icon added from IconSearch",
+    "description": "Accessible alternative text for an icon inserted into a Canva design."
+  },
+  "pPs7MX": {
+    "defaultMessage": "IconSearch founder access. Free for life.",
+    "description": "Footer monetization status for an active IconSearch Founder account."
+  },
+  "tX+LQa": {
+    "defaultMessage": "Could not load icons from IconSearch.",
+    "description": "Error shown when the icon catalog request fails."
+  },
+  "w3G5kX": {
+    "defaultMessage": "You’re using the free IconSearch plan.",
+    "description": "Footer monetization status for a connected IconSearch Free account."
+  },
+  "xr3DOf": {
+    "defaultMessage": "Find open-source icons and add them to your design.",
+    "description": "Brief instructions at the top of the Canva app."
+  },
+  "yCkA7X": {
+    "defaultMessage": "Could not open your IconSearch account. Try again.",
+    "description": "Error shown when the external account management link fails."
   }
 }

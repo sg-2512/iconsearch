@@ -67,12 +67,12 @@ describe('Milestone M4: Discoverability & Programmatic SEO Test Suite', () => {
 
       assert.equal(schema['@context'], 'https://schema.org')
       assert.equal(schema['@type'], 'TechArticle')
-      assert.equal(schema['@id'], 'https://iconsearch.info/react-icons#article')
+      assert.equal(schema['@id'], 'https://www.iconsearch.info/react-icons#article')
       assert.equal(schema.headline, 'React Icons Guide 2026')
-      assert.equal(schema.url, 'https://iconsearch.info/react-icons')
+      assert.equal(schema.url, 'https://www.iconsearch.info/react-icons')
       assert.equal(schema.datePublished, '2026-08-17')
       assert.equal(schema.dateModified, '2026-08-20')
-      assert.equal(schema.isPartOf['@id'], 'https://iconsearch.info/#website')
+      assert.equal(schema.isPartOf['@id'], 'https://www.iconsearch.info/#website')
     })
   })
 
@@ -85,9 +85,10 @@ describe('Milestone M4: Discoverability & Programmatic SEO Test Suite', () => {
         path: `/icon-search?category=${cat.slug}`,
       })
 
-      assert.equal(meta.title, `${cat.title} — IconSearch`)
-      assert.equal(meta.alternates?.canonical, 'https://iconsearch.info/icon-search?category=commerce')
-      assert.equal(meta.openGraph?.url, 'https://iconsearch.info/icon-search?category=commerce')
+      assert.equal(meta.title, cat.title)
+      assert.equal(meta.openGraph?.title, `${cat.title} — IconSearch`)
+      assert.equal(meta.alternates?.canonical, 'https://www.iconsearch.info/icon-search?category=commerce')
+      assert.equal(meta.openGraph?.url, 'https://www.iconsearch.info/icon-search?category=commerce')
     })
   })
 })

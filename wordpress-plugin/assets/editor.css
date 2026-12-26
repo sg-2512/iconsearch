@@ -81,6 +81,22 @@
 	scrollbar-gutter: stable;
 }
 
+.iconsearch-pagination {
+	margin-top: 10px;
+	color: #50575e;
+	font-size: 12px;
+	text-align: center;
+}
+
+.iconsearch-pagination .iconsearch-secondary {
+	width: 100%;
+}
+
+.iconsearch-pagination button:disabled {
+	opacity: .65;
+	cursor: wait;
+}
+
 .iconsearch-account-bar {
 	display: flex;
 	align-items: center;

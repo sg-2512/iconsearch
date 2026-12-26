@@ -1,5 +1,6 @@
 import JSZip from 'jszip'
 import { getCleanSvgUrl } from './icon-preview'
+import { getIconSourceSet } from './icon-source-sets'
 
 export type FrameShape = 'none' | 'circle' | 'rounded' | 'squircle'
 
@@ -590,11 +591,13 @@ export async function fetchAllCartSvgs(
 ): Promise<{ item: CartItem; svg: string }[]> {
   if (onProgress) onProgress('Fetching SVG sources...')
   const promises = items.map(async (item) => {
+    if (getIconSourceSet(item.icon.library)?.exportAllowed === false) return { item, svg: '' }
     try {
       const url = getCleanSvgUrl(item.icon.svgUrl, item.icon.library)
       const res = await fetch(url)
+      if (!res.ok) return { item, svg: '' }
       const svg = await res.text()
-      return { item, svg }
+      return { item, svg: /^<svg\b/i.test(svg.trim()) ? svg : '' }
     } catch (e) {
       console.error(`Failed to fetch SVG for ${item.icon.name}`, e)
       return { item, svg: '' }

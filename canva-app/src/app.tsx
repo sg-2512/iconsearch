@@ -1,44 +1,40 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { upload } from "@canva/asset";
 import { addElementAtPoint } from "@canva/design";
 import type { ImageElementAtPoint } from "@canva/design";
 import {
+  Alert,
   Box,
   Button,
   Checkbox,
-  Column,
-  Columns,
   FormField,
   Grid,
   ImageCard,
+  Link,
   LoadingIndicator,
   Rows,
   Select,
   Text,
   TextInput,
-  Title,
 } from "@canva/app-ui-kit";
 import type { SelectOption } from "@canva/app-ui-kit";
-import { notification } from "@canva/platform";
+import { notification, requestOpenExternalUrl } from "@canva/platform";
 import type { Oauth } from "@canva/user";
 import { FormattedMessage, useIntl } from "react-intl";
 import {
+  API_BASE,
   fetchAccountAccess,
   fetchSvgMarkup,
   searchIcons,
+  svgToDataUrl,
 } from "./api";
 import type { AccountAccess, IconSearchIcon, LibraryOption } from "./types";
 
 const ICON_SIZE = 192;
+const RESULT_COLUMNS = 3;
+const ACCOUNT_URL = `${API_BASE}/account`;
 const OAUTH_SCOPE = new Set(["icons:read", "offline_access"]);
 
-type Status =
-  | { kind: "loading" }
-  | { kind: "matches"; count: number }
-  | { kind: "preparing" }
-  | { kind: "inserted" };
-
-type ErrorKind = "search" | "insert";
 export function App({ oauth }: { oauth: Oauth }) {
   const intl = useIntl();
   const [query, setQuery] = useState("");
@@ -52,14 +48,15 @@ export function App({ oauth }: { oauth: Oauth }) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [nextPage, setNextPage] = useState(2);
   const [hasMore, setHasMore] = useState(false);
-  const [status, setStatus] = useState<Status>({ kind: "loading" });
-  const [error, setError] = useState<ErrorKind | null>(null);
+  const [total, setTotal] = useState(0);
+  const [searchError, setSearchError] = useState(false);
+  const [insertError, setInsertError] = useState(false);
   const [account, setAccount] = useState<AccountAccess | null>(null);
   const [accountChecking, setAccountChecking] = useState(true);
   const [accountBusy, setAccountBusy] = useState(false);
   const [accountError, setAccountError] = useState(false);
-  const [accountRevision, setAccountRevision] = useState(0);
-  const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
+  const [managementError, setManagementError] = useState(false);
+  const [searchRevision, setSearchRevision] = useState(0);
   const loadMoreControllerRef = useRef<AbortController | null>(null);
   const filterKey = `${query}\u0000${library}\u0000${legalOnly ? "1" : "0"}`;
   const activeFilterKeyRef = useRef(filterKey);
@@ -71,7 +68,8 @@ export function App({ oauth }: { oauth: Oauth }) {
   const getOauthAccessToken = useCallback(async (forceRefresh = false) => {
     try {
       const response = await oauth.getAccessToken({ forceRefresh });
-      return response?.token;
+      const token = response?.token?.trim();
+      return token || undefined;
     } catch {
       return undefined;
     }
@@ -81,19 +79,42 @@ export function App({ oauth }: { oauth: Oauth }) {
     setAccountChecking(true);
     setAccountError(false);
     try {
-      const accessToken = await getOauthAccessToken();
+      let accessToken: string | undefined;
+      try {
+        const response = await oauth.getAccessToken();
+        accessToken = response?.token?.trim() || undefined;
+      } catch {
+        accessToken = undefined;
+        try {
+          await oauth.deauthorize();
+        } catch {
+          // Ignore deauthorization error if already deauthorized
+        }
+      }
       if (!accessToken) {
         setAccount(null);
+        try {
+          await oauth.deauthorize();
+        } catch {
+          // Ignore deauthorization error if already deauthorized
+        }
         return;
       }
       setAccount(await fetchAccountAccess(accessToken));
     } catch {
+      // Access token was revoked (e.g. user selected "Remove from your apps") or expired.
+      // Purge stored session state and deauthorize the client so reconnecting requires explicit credentials.
       setAccount(null);
       setAccountError(showError);
+      try {
+        await oauth.deauthorize();
+      } catch {
+        // Ignore deauthorization error if already deauthorized
+      }
     } finally {
       setAccountChecking(false);
     }
-  }, [getOauthAccessToken]);
+  }, [oauth]);
 
   useEffect(() => {
     const handle = window.setTimeout(() => void refreshAccount(), 0);
@@ -104,10 +125,13 @@ export function App({ oauth }: { oauth: Oauth }) {
     setAccountBusy(true);
     setAccountError(false);
     try {
-      const response = await oauth.requestAuthorization({ scope: OAUTH_SCOPE });
+      const response = await oauth.requestAuthorization({
+        scope: OAUTH_SCOPE,
+        queryParams: { prompt: "login" },
+      });
       if (response.status === "completed") {
         await refreshAccount(true);
-        setAccountRevision((current) => current + 1);
+        setSearchRevision((current) => current + 1);
       }
     } catch {
       setAccountError(true);
@@ -117,7 +141,7 @@ export function App({ oauth }: { oauth: Oauth }) {
   };
 
   const selectedIcon = useMemo(
-    () => icons.find((icon) => icon.id === selectedId) || icons[0],
+    () => icons.find((icon) => icon.id === selectedId),
     [icons, selectedId],
   );
 
@@ -125,13 +149,10 @@ export function App({ oauth }: { oauth: Oauth }) {
     return [
       {
         value: "all",
-        label: intl.formatMessage(
-          {
-            defaultMessage: "All libraries ({count, number}+ icons)",
-            description: "Option label that searches every available icon library.",
-          },
-          { count: 355000 },
-        ),
+        label: intl.formatMessage({
+          defaultMessage: "All libraries",
+          description: "Option label that searches every available icon library.",
+        }),
       },
       ...availableLibraries.map(({ id, name }) => ({ value: id, label: name })),
     ];
@@ -143,8 +164,8 @@ export function App({ oauth }: { oauth: Oauth }) {
     const handle = window.setTimeout(() => {
       setLoading(true);
       setLoadingMore(false);
-      setError(null);
-      setStatus({ kind: "loading" });
+      setSearchError(false);
+      setInsertError(false);
       void getOauthAccessToken()
         .then((accessToken) => searchIcons({
           query,
@@ -155,19 +176,28 @@ export function App({ oauth }: { oauth: Oauth }) {
           accessToken,
         }))
         .then((result) => {
+          if (controller.signal.aborted) return;
           setIcons(result.icons);
           setAvailableLibraries(result.libraryOptions);
           setNextPage(2);
           setHasMore(result.icons.length > 0 && result.icons.length < result.total);
-          setSelectedId((current) => (
-            result.icons.some((icon) => icon.id === current)
-              ? current
-              : result.icons[0]?.id || ""
-          ));
-          setStatus({ kind: "matches", count: result.total });
+          setSelectedId((current) => {
+            if (!current) return "";
+            const normalizedCurrent = current.replace(/^iconify-akar-icons-/, "akar-icons-");
+            const match = result.icons.find(
+              (icon) => icon.id === current || icon.id === normalizedCurrent,
+            );
+            return match?.id || "";
+          });
+          setTotal(result.total);
         })
         .catch(() => {
-          if (!controller.signal.aborted) setError("search");
+          if (!controller.signal.aborted) {
+            setSearchError(true);
+            setIcons([]);
+            setSelectedId("");
+            setHasMore(false);
+          }
         })
         .finally(() => {
           if (!controller.signal.aborted) setLoading(false);
@@ -178,7 +208,7 @@ export function App({ oauth }: { oauth: Oauth }) {
       window.clearTimeout(handle);
       controller.abort();
     };
-  }, [accountRevision, getOauthAccessToken, legalOnly, library, query]);
+  }, [searchRevision, getOauthAccessToken, legalOnly, library, query]);
 
   const loadMore = useCallback(async () => {
     if (loading || loadingMore || !hasMore) return;
@@ -189,7 +219,7 @@ export function App({ oauth }: { oauth: Oauth }) {
     loadMoreControllerRef.current?.abort();
     loadMoreControllerRef.current = controller;
     setLoadingMore(true);
-    setError(null);
+    setSearchError(false);
 
     try {
       const accessToken = await getOauthAccessToken();
@@ -210,9 +240,9 @@ export function App({ oauth }: { oauth: Oauth }) {
       setIcons(combined);
       setHasMore(result.icons.length > 0 && combined.length < result.total);
       setNextPage(requestedPage + 1);
-      setStatus({ kind: "matches", count: result.total });
+      setTotal(result.total);
     } catch {
-      if (!controller.signal.aborted) setError("search");
+      if (!controller.signal.aborted) setSearchError(true);
     } finally {
       if (!controller.signal.aborted && activeFilterKeyRef.current === requestFilterKey) {
         setLoadingMore(false);
@@ -220,27 +250,12 @@ export function App({ oauth }: { oauth: Oauth }) {
     }
   }, [filterKey, getOauthAccessToken, hasMore, icons, legalOnly, library, loading, loadingMore, nextPage, query]);
 
-  useEffect(() => {
-    const sentinel = loadMoreSentinelRef.current;
-    if (!sentinel || !hasMore) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) void loadMore();
-      },
-      { rootMargin: "240px 0px" },
-    );
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  }, [hasMore, loadMore]);
-
   useEffect(() => () => loadMoreControllerRef.current?.abort(), []);
 
   async function insertIcon(icon: IconSearchIcon | undefined) {
-    if (!icon || !account) return;
+    if (!icon || !account || busyIconId) return;
     setBusyIconId(icon.id);
-    setError(null);
-    setStatus({ kind: "preparing" });
+    setInsertError(false);
 
     try {
       const svg = await fetchSvgMarkup(icon);
@@ -278,7 +293,6 @@ export function App({ oauth }: { oauth: Oauth }) {
       };
 
       await addElementAtPoint(element);
-      setStatus({ kind: "inserted" });
       void notification.addToast({
         messageText: intl.formatMessage({
           defaultMessage: "The selected icon was added to your design.",
@@ -286,171 +300,184 @@ export function App({ oauth }: { oauth: Oauth }) {
         }),
       });
     } catch {
-      setError("insert");
+      setInsertError(true);
     } finally {
       setBusyIconId("");
     }
   }
 
-  const selectedAlt = selectedIcon
-    ? intl.formatMessage({
-        defaultMessage: "Preview of the selected icon",
-        description: "Alternative text for the selected icon preview.",
-      })
-    : "";
+  const selectedIndex = selectedIcon ? icons.indexOf(selectedIcon) : -1;
+  const selectedRowEnd = Math.min(
+    icons.length,
+    Math.ceil((selectedIndex + 1) / RESULT_COLUMNS) * RESULT_COLUMNS,
+  ) - 1;
+
+  async function manageAccount() {
+    setManagementError(false);
+    try {
+      await requestOpenExternalUrl({ url: ACCOUNT_URL });
+    } catch {
+      setManagementError(true);
+    }
+  }
 
   return (
     <main className="app-shell">
-      <Box padding="2u">
-        <Rows spacing="2u">
-          <Rows spacing="0.5u">
-            <Title size="large">
-              <FormattedMessage
-                defaultMessage="Search icons"
-                description="Main heading at the top of the Canva app."
-              />
-            </Title>
-            <Text tone="secondary">
-              <FormattedMessage
-                defaultMessage="Find open-source SVG icons and add them to your design."
-                description="Short explanation beneath the app heading."
-              />
-            </Text>
-          </Rows>
+      <Rows spacing="2u">
+        <Text tone="secondary">
+          <FormattedMessage
+            defaultMessage="Find open-source icons and add them to your design."
+            description="Brief instructions at the top of the Canva app."
+          />
+        </Text>
 
-          <Box background="neutralSubtle" border="ui" borderRadius="standard" padding="1u">
-            <Rows spacing="1u">
-              {accountChecking ? (
-                <Text size="small" tone="secondary">
-                  <FormattedMessage
-                    defaultMessage="Checking account connection..."
-                    description="Status shown while checking whether the Canva user connected an IconSearch account."
-                  />
-                </Text>
-              ) : account ? (
-                <Text size="small" tone="secondary">
-                  <FormattedMessage
-                    defaultMessage="Connected as {email}"
-                    description="Account status showing the email address connected to IconSearch."
-                    values={{ email: account.email }}
-                  />
-                </Text>
-              ) : (
-                <>
-                  <Text size="small" tone="secondary">
-                    <FormattedMessage
-                      defaultMessage="Search is available without an account. Connect IconSearch before adding an icon to your design."
-                      description="Explanation that search is public while inserting an icon requires an IconSearch account."
-                    />
-                  </Text>
-                  <Button
-                    variant="secondary"
-                    loading={accountBusy}
-                    disabled={accountBusy}
-                    onClick={() => void connectAccount()}
-                    stretch
-                  >
-                    {intl.formatMessage({
-                      defaultMessage: "Connect IconSearch account",
-                      description: "Button label that starts the IconSearch OAuth authorization popup.",
-                    })}
-                  </Button>
-                </>
-              )}
-              {accountError ? (
-                <Text size="small" tone="critical">
-                  <FormattedMessage
-                    defaultMessage="The account connection could not be completed. Please try again."
-                    description="Error shown when the IconSearch OAuth account flow fails."
-                  />
-                </Text>
-              ) : null}
-            </Rows>
-          </Box>
-
-          <Rows spacing="1.5u">
-            <FormField
-              label={(
-                <FormattedMessage
-                  defaultMessage="Search"
-                  description="Label for the icon search field."
-                />
-              )}
+        <FormField
+          label={(
+            <FormattedMessage
+              defaultMessage="Search"
+              description="Label for the icon search field."
+            />
+          )}
+          value={query}
+          control={({ id, error }) => (
+            <TextInput
+              id={id}
+              type="search"
               value={query}
-              control={({ id, error: fieldError }) => (
-                <TextInput
-                  id={id}
-                  type="search"
-                  value={query}
-                  error={fieldError}
-                  onChange={setQuery}
-                  placeholder={intl.formatMessage({
-                    defaultMessage: "Try home, arrow, or logo",
-                    description: "Example queries shown inside the icon search field.",
-                  })}
-                />
-              )}
+              error={error}
+              onChange={setQuery}
+              placeholder={intl.formatMessage({
+                defaultMessage: "Try home, arrow, or logo",
+                description: "Example queries shown inside the icon search field.",
+              })}
             />
+          )}
+        />
 
-            <FormField
-              label={(
-                <FormattedMessage
-                  defaultMessage="Icon library"
-                  description="Label for the icon library filter."
-                />
-              )}
-              value={library}
-              control={({ id, error: fieldError }) => (
-                <Select
-                  id={id}
-                  value={library}
-                  error={fieldError}
-                  options={libraryOptions}
-                  onChange={setLibrary}
-                  stretch
-                />
-              )}
-            />
+        <Rows spacing="1u">
+          <FormField
+            label={(
+              <FormattedMessage
+                defaultMessage="Icon library"
+                description="Label for the icon library filter."
+              />
+            )}
+            value={library}
+            control={({ id, error }) => (
+              <Select
+                id={id}
+                value={library}
+                error={error}
+                options={libraryOptions}
+                onChange={setLibrary}
+                searchable
+                stretch
+              />
+            )}
+          />
 
-            <Checkbox
-              checked={legalOnly}
-              onChange={(_value, checked) => setLegalOnly(checked)}
-              label={(
+          <Checkbox
+            checked={legalOnly}
+            onChange={(_value, checked) => setLegalOnly(checked)}
+            label={(
+              <FormattedMessage
+                defaultMessage="Commercial-use licenses only"
+                description="Filter label for icons with licenses that allow commercial use."
+              />
+            )}
+          />
+        </Rows>
+
+        <div role="status">
+          {loading ? (
+            <Rows spacing="1u" align="center">
+              <LoadingIndicator size="medium" />
+              <Text tone="secondary">
                 <FormattedMessage
-                  defaultMessage="Show commercial-safe icons only"
-                  description="Checkbox label that limits results to icons allowed for commercial use."
+                  defaultMessage="Searching…"
+                  description="Short status message shown while icon results are loading."
+                />
+              </Text>
+            </Rows>
+          ) : !searchError && (
+            <Text tone="secondary">
+              {icons.length ? (
+                <FormattedMessage
+                  defaultMessage="{count, number} matching icons"
+                  description="Status message showing the number of icon results that match the current filters."
+                  values={{ count: total }}
+                />
+              ) : (
+                <FormattedMessage
+                  defaultMessage="No icons found. Try another search."
+                  description="Empty state shown when no icons match the current filters."
                 />
               )}
-            />
+            </Text>
+          )}
+        </div>
+        {searchError && !hasMore ? (
+          <Rows spacing="1u">
+            <Alert tone="critical">
+              <FormattedMessage
+                defaultMessage="Could not load icons from IconSearch."
+                description="Error shown when the icon catalog request fails."
+              />
+            </Alert>
+            <Button
+              variant="secondary"
+              onClick={() => setSearchRevision((current) => current + 1)}
+              stretch
+            >
+              {intl.formatMessage({
+                defaultMessage: "Retry search",
+                description: "Button that retries the current icon search after a failed request.",
+              })}
+            </Button>
           </Rows>
+        ) : null}
 
-          {selectedIcon ? (
-            <div className="selected-icon-panel">
-              <Box background="neutralSubtle" border="ui" borderRadius="standard" padding="1u">
-                <Rows spacing="1u">
-                  <Columns spacing="1u" alignY="center">
-                    <Column width="1/3">
-                      <ImageCard
-                        thumbnailUrl={selectedIcon.svgUrl}
-                        alt={selectedAlt}
-                        thumbnailAspectRatio={1}
-                        thumbnailPadding="1u"
-                        thumbnailBackground="contrastOnDark"
-                        borderRadius="standard"
-                      />
-                    </Column>
-                    <Column width="2/3">
-                      <Rows spacing="0.5u">
-                        <Title size="small" lineClamp={2}>
+        {icons.length > 0 && (
+          <Grid columns={RESULT_COLUMNS} spacing="1u">
+            {icons.map((icon, index) => (
+              <Fragment key={icon.id}>
+                <Rows spacing="0.5u">
+                  <div className="icon-thumbnail">
+                    <ImageCard
+                      thumbnailUrl={icon.svgUrl}
+                      alt={icon.displayName}
+                      ariaLabel={intl.formatMessage(
+                        {
+                          defaultMessage: "Select {icon} from {library}",
+                          description: "Accessible label for selecting an icon result by name and library.",
+                        },
+                        { icon: icon.displayName, library: icon.libraryName },
+                      )}
+                      thumbnailAspectRatio={1}
+                      thumbnailPadding="1u"
+                      borderRadius="standard"
+                      selectable
+                      selected={icon.id === selectedId}
+                      onClick={() => {
+                        setInsertError(false);
+                        setSelectedId((current) => current === icon.id ? "" : icon.id);
+                      }}
+                    />
+                  </div>
+                  <Text size="small" lineClamp={2} alignment="center">
+                    {icon.displayName}
+                  </Text>
+                </Rows>
+
+                {selectedIcon && index === selectedRowEnd && (
+                  <div className="selected-icon-panel">
+                    <Box background="neutralSubtle" border="ui" borderRadius="standard" padding="1.5u">
+                      <Rows spacing="1u">
+                        <Text><strong>{selectedIcon.displayName}</strong></Text>
+                        <Text size="small" tone="secondary">
                           <FormattedMessage
-                            defaultMessage="Selected icon"
-                            description="Heading beside the preview of the currently selected icon."
-                          />
-                        </Title>
-                        <Text size="small" tone="secondary" lineClamp={2}>
-                          <FormattedMessage
-                            defaultMessage="Library: {library}. License: {license}."
-                            description="Metadata beneath the selected icon identifying its source library and open-source license. Library names and legal license identifiers are proper names and remain unchanged."
+                            defaultMessage="{library} · {license}"
+                            description="Library and license of the selected icon. Both are proper names."
                             values={{
                               library: selectedIcon.libraryName,
                               license: selectedIcon.license || intl.formatMessage({
@@ -460,191 +487,129 @@ export function App({ oauth }: { oauth: Oauth }) {
                             }}
                           />
                         </Text>
+                        {(insertError || accountError) && (
+                          <Alert tone="critical">
+                            {insertError ? (
+                              <FormattedMessage
+                                defaultMessage="The icon could not be added. Try again."
+                                description="Error shown when an icon cannot be inserted into a Canva design."
+                              />
+                            ) : (
+                              <FormattedMessage
+                                defaultMessage="Could not connect your IconSearch account. Try again."
+                                description="Error shown when IconSearch authorization fails."
+                              />
+                            )}
+                          </Alert>
+                        )}
+                        <Button
+                          variant="primary"
+                          loading={busyIconId === selectedIcon.id || accountBusy}
+                          disabled={Boolean(busyIconId) || accountBusy || accountChecking || loading}
+                          onClick={() => account ? void insertIcon(selectedIcon) : void connectAccount()}
+                          stretch
+                        >
+                          {account
+                            ? intl.formatMessage({
+                                defaultMessage: "Add to design",
+                                description: "Button that adds the selected icon to the Canva design.",
+                              })
+                            : intl.formatMessage({
+                                defaultMessage: "Connect IconSearch to add",
+                                description: "Button that connects an IconSearch account before adding the selected icon.",
+                              })}
+                        </Button>
                       </Rows>
-                    </Column>
-                  </Columns>
-                  <Button
-                    variant="primary"
-                    loading={busyIconId === selectedIcon.id || accountBusy}
-                    disabled={Boolean(busyIconId) || accountBusy || accountChecking}
-                    onClick={() => account
-                      ? void insertIcon(selectedIcon)
-                      : void connectAccount()}
-                    stretch
-                  >
-                    {account
-                      ? intl.formatMessage({
-                          defaultMessage: "Add selected icon to design",
-                          description: "Primary button label for inserting the selected icon into the design.",
-                        })
-                      : intl.formatMessage({
-                          defaultMessage: "Connect account to add this icon",
-                          description: "Button label that starts account authorization before an icon can be inserted.",
-                        })}
-                  </Button>
-                </Rows>
-              </Box>
-            </div>
-          ) : null}
+                    </Box>
+                  </div>
+                )}
+              </Fragment>
+            ))}
+          </Grid>
+        )}
 
-          {loading && icons.length === 0 ? (
-            <Rows spacing="1u" align="center">
-              <LoadingIndicator size="medium" />
-              <Text tone="secondary">
+        {hasMore && (
+          <Rows spacing="1u">
+            {searchError && (
+              <Alert tone="critical">
                 <FormattedMessage
-                  defaultMessage="Loading icons…"
-                  description="Progress message shown while icon results are loading."
+                  defaultMessage="Could not load more icons. Try again."
+                  description="Error shown when the next page of icon results fails to load."
                 />
-              </Text>
-            </Rows>
-          ) : null}
+              </Alert>
+            )}
+            <Button
+              variant="secondary"
+              loading={loadingMore}
+              disabled={loading || loadingMore}
+              onClick={() => void loadMore()}
+              stretch
+            >
+              {intl.formatMessage({
+                defaultMessage: "Load more icons",
+                description: "Button label that loads the next page of icon search results.",
+              })}
+            </Button>
+          </Rows>
+        )}
+      </Rows>
 
-          {!loading && icons.length === 0 && !error ? (
-            <Text alignment="center" tone="secondary">
+      <footer className="account-footer">
+        <Rows spacing="0.5u" align="center">
+          <div role="status">
+            <Text size="small" tone="secondary" alignment="center">
+              {accountChecking ? (
+                <FormattedMessage
+                  defaultMessage="Checking IconSearch access…"
+                  description="Footer status while retrieving the connected IconSearch account."
+                />
+              ) : account?.tier === "founder" ? (
+                <FormattedMessage
+                  defaultMessage="IconSearch founder access. Free for life."
+                  description="Footer monetization status for an active IconSearch Founder account."
+                />
+              ) : account ? (
+                <FormattedMessage
+                  defaultMessage="You’re using the free IconSearch plan."
+                  description="Footer monetization status for a connected IconSearch Free account."
+                />
+              ) : (
+                <FormattedMessage
+                  defaultMessage="IconSearch is free. Connect to add icons."
+                  description="Footer monetization status for guests who can search without an account."
+                />
+              )}
+            </Text>
+          </div>
+          {!accountChecking && (
+            <Text size="small" alignment="center">
+              <Link href={ACCOUNT_URL} requestOpenExternalUrl={manageAccount}>
+                <FormattedMessage
+                  defaultMessage="Manage IconSearch account"
+                  description="Footer link to the IconSearch account management page."
+                />
+              </Link>
+            </Text>
+          )}
+          {account?.email && (
+            <Text size="small" tone="secondary" alignment="center">
               <FormattedMessage
-                defaultMessage="No icons found. Try another search."
-                description="Empty state shown when no icons match the current filters."
+                defaultMessage="Connected as {email}"
+                description="Account details for the connected IconSearch account."
+                values={{ email: account.email }}
               />
             </Text>
-          ) : null}
-
-          {icons.length ? (
-            <Grid columns={3} spacing="1u">
-              {icons.map((icon, index) => (
-                <Rows key={icon.id} spacing="0.5u">
-                  <ImageCard
-                    thumbnailUrl={icon.svgUrl}
-                    alt={intl.formatMessage(
-                      {
-                        defaultMessage: "Preview of icon {number}",
-                        description: "Alternative text for an icon result preview.",
-                      },
-                      { number: index + 1 },
-                    )}
-                    ariaLabel={intl.formatMessage(
-                      {
-                        defaultMessage: "Select icon {number}",
-                        description: "Accessible label for choosing an icon result.",
-                      },
-                      { number: index + 1 },
-                    )}
-                    thumbnailAspectRatio={1}
-                    thumbnailPadding="1u"
-                    thumbnailBackground="contrastOnDark"
-                    borderRadius="standard"
-                    selectable
-                    selected={icon.id === selectedIcon?.id}
-                    loading={busyIconId === icon.id}
-                    onClick={() => setSelectedId(icon.id)}
-                  />
-                  <Text size="small" lineClamp={2} alignment="center">
-                    <FormattedMessage
-                      defaultMessage="Icon {number}"
-                      description="Label beneath an icon search result. The number identifies its position in the current result list."
-                      values={{ number: index + 1 }}
-                    />
-                  </Text>
-                </Rows>
-              ))}
-            </Grid>
-          ) : null}
-
-          {hasMore ? (
-            <div ref={loadMoreSentinelRef} className="load-more-sentinel">
-              <Button
-                variant="secondary"
-                loading={loadingMore}
-                disabled={loadingMore}
-                onClick={() => void loadMore()}
-                stretch
-              >
-                {intl.formatMessage({
-                  defaultMessage: "Load more icons",
-                  description: "Button label that loads the next page of icon search results.",
-                })}
-              </Button>
-            </div>
-          ) : null}
-
-          <StatusMessage status={status} error={error} />
+          )}
+          {managementError && (
+            <Alert tone="critical">
+              <FormattedMessage
+                defaultMessage="Could not open your IconSearch account. Try again."
+                description="Error shown when the external account management link fails."
+              />
+            </Alert>
+          )}
         </Rows>
-      </Box>
+      </footer>
     </main>
   );
-}
-
-function StatusMessage({ status, error }: { status: Status; error: ErrorKind | null }) {
-  if (error === "search") {
-    return (
-      <Text tone="critical">
-        <FormattedMessage
-          defaultMessage="Icons could not be loaded. Check your connection and try again."
-          description="Error shown when the icon catalog request fails."
-        />
-      </Text>
-    );
-  }
-
-  if (error === "insert") {
-    return (
-      <Text tone="critical">
-        <FormattedMessage
-          defaultMessage="The selected icon could not be added. Please try again."
-          description="Error shown when an icon cannot be inserted into the Canva design."
-        />
-      </Text>
-    );
-  }
-
-  if (status.kind === "loading") {
-    return (
-      <Text tone="secondary">
-        <FormattedMessage
-          defaultMessage="Searching…"
-          description="Short status message shown while icon results are loading."
-        />
-      </Text>
-    );
-  }
-
-  if (status.kind === "preparing") {
-    return (
-      <Text tone="secondary">
-        <FormattedMessage
-          defaultMessage="Preparing the selected icon…"
-          description="Status message shown while an icon is prepared for insertion."
-        />
-      </Text>
-    );
-  }
-
-  if (status.kind === "inserted") {
-    return (
-      <Text tone="secondary">
-        <FormattedMessage
-          defaultMessage="The selected icon was added to your design."
-          description="Status message shown after an icon is added to the design."
-        />
-      </Text>
-    );
-  }
-
-  return (
-    <Text tone="secondary">
-      <FormattedMessage
-        defaultMessage="{count, number} matching icons"
-        description="Status message showing the number of icon results that match the current filters."
-        values={{ count: status.count }}
-      />
-    </Text>
-  );
-}
-
-function svgToDataUrl(svg: string): string {
-  const bytes = new TextEncoder().encode(svg);
-  let binary = "";
-  bytes.forEach((byte) => {
-    binary += String.fromCharCode(byte);
-  });
-  return `data:image/svg+xml;base64,${window.btoa(binary)}`;
 }

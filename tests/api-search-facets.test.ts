@@ -1,4 +1,4 @@
-import { describe, it } from 'node:test'
+import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { GET, OPTIONS, loadIcons } from '../app/api/icon-search/route'
 import { buildIconSearchIntent, describeIconSearchIntent, iconMatchesIntent } from '../lib/icon-intent'
@@ -6,6 +6,12 @@ import { getIconSourceSetId, getIconSourceSet } from '../lib/icon-source-sets'
 import { allLibraries, namedLibraries, resolveLibraryMeta, formatCollectionName } from '../data/library-catalog'
 
 let ipCounter = 1
+const previousClientIpHeader = process.env.TRUSTED_CLIENT_IP_HEADER
+before(() => { process.env.TRUSTED_CLIENT_IP_HEADER = 'x-forwarded-for' })
+after(() => {
+  if (previousClientIpHeader === undefined) delete process.env.TRUSTED_CLIENT_IP_HEADER
+  else process.env.TRUSTED_CLIENT_IP_HEADER = previousClientIpHeader
+})
 
 function makeRequest(params: Record<string, string | number | boolean> = {}, customIp?: string) {
   const url = new URL('http://localhost:3000/api/icon-search')

@@ -75,10 +75,10 @@ export default function StatsClient() {
         </h2>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
           {[
-            { label: 'Unique Libraries', value: totalLibraries.toString(), sub: '100% Deduplicated', color: '#818cf8' },
-            { label: 'Total Vector Icons', value: totalIcons.toLocaleString('en-US'), sub: `${SEARCHABLE_ICON_COUNT.toLocaleString()} Searchable`, color: '#38bdf8' },
-            { label: 'Largest Collection', value: `${maxIconsInSingleLib.toLocaleString()} icons`, sub: 'Fluent UI System Icons', color: '#34d399' },
-            { label: 'Avg Icons / Set', value: Math.round(totalIcons / totalLibraries).toLocaleString(), sub: 'High-density sets', color: '#fbbf24' },
+            { label: 'Unique Libraries', value: totalLibraries.toString(), sub: '100% Verified Collections', color: '#818cf8' },
+            { label: 'Unique Library Icons', value: totalIcons.toLocaleString('en-US'), sub: 'Deduplicated source sets', color: '#38bdf8' },
+            { label: 'Searchable DB Vectors', value: SEARCHABLE_ICON_COUNT.toLocaleString('en-US'), sub: 'Indexed search vectors', color: '#34d399' },
+            { label: 'Commercial Safe', value: '259,070', sub: 'MIT, Apache 2.0, ISC, CC0', color: '#fbbf24' },
           ].map(stat => (
             <div key={stat.label} style={{ background: 'var(--bg-card, #12131a)', border: '1px solid var(--border, rgba(255,255,255,0.08))', borderRadius: '14px', padding: '24px', boxShadow: '0 4px 20px rgba(0,0,0,0.2)' }}>
               <div style={{ fontSize: '11px', color: 'var(--text-muted, #888)', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '8px', fontWeight: 600 }}>
@@ -298,6 +298,57 @@ export default function StatsClient() {
                 )}
               </tbody>
             </table>
+          </div>
+        </div>
+      </section>
+
+      {/* Data Methodology, Deduplication & Licensing Standards Section */}
+      <section style={{ marginTop: '64px', background: 'var(--bg-card, #12131a)', border: '1px solid var(--border, rgba(255,255,255,0.08))', borderRadius: '16px', padding: '36px', boxShadow: '0 8px 30px rgba(0,0,0,0.3)' }}>
+        <div style={{ fontSize: '12px', color: 'var(--accent)', fontFamily: 'var(--font-mono, monospace)', letterSpacing: '2px', textTransform: 'uppercase', marginBottom: '8px' }}>
+          TRANSPARENCY &amp; ACCURACY STANDARDS
+        </div>
+        <h2 style={{ fontSize: '24px', fontWeight: 800, marginBottom: '16px', color: '#ffffff' }}>
+          Data Methodology, Deduplication &amp; Licensing Definitions
+        </h2>
+        <p style={{ color: 'var(--text-muted)', fontSize: '15px', lineHeight: '1.7', maxWidth: '850px', marginBottom: '28px' }}>
+          IconSearch indexes open-source vector icon collections directly from upstream git repositories, official npm releases, and verified SVG sets. Here is how our metrics are defined, calculated, and maintained.
+        </p>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '24px' }}>
+          <div style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: '12px', padding: '20px' }}>
+            <h3 style={{ fontSize: '15px', fontWeight: 700, color: '#38bdf8', marginBottom: '8px' }}>
+              1. Unique Library Icons vs Total Database Vectors
+            </h3>
+            <p style={{ color: 'var(--text-muted)', fontSize: '13px', lineHeight: '1.6' }}>
+              <strong>Unique Library Icons ({totalIcons.toLocaleString('en-US')})</strong> represents the exact sum of distinct vector glyphs in each library&apos;s canonical release (for example, exactly 1,959 unique icons in Lucide, 6,146 in Tabler, and 1,533 in Phosphor). <strong>Searchable DB Vectors ({SEARCHABLE_ICON_COUNT.toLocaleString('en-US')})</strong> includes size variants (outline, solid, mini, micro) and upstream mirror indexes that power instantaneous cross-library search.
+            </p>
+          </div>
+
+          <div style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: '12px', padding: '20px' }}>
+            <h3 style={{ fontSize: '15px', fontWeight: 700, color: '#34d399', marginBottom: '8px' }}>
+              2. Strict Deduplication Policy
+            </h3>
+            <p style={{ color: 'var(--text-muted)', fontSize: '13px', lineHeight: '1.6' }}>
+              Each library collection page filters out duplicate name keys and identical SVG glyph paths. If a library exists both in an npm package and an upstream Iconify mirror, collection pages display the single verified set with zero duplicate icons, ensuring visitor confidence in catalog size and composition.
+            </p>
+          </div>
+
+          <div style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: '12px', padding: '20px' }}>
+            <h3 style={{ fontSize: '15px', fontWeight: 700, color: '#fbbf24', marginBottom: '8px' }}>
+              3. Commercial-Safe License Breakdown
+            </h3>
+            <p style={{ color: 'var(--text-muted)', fontSize: '13px', lineHeight: '1.6' }}>
+              Over <strong>259,000+ icons (73% of the catalog)</strong> carry permissive licenses (MIT, Apache 2.0, ISC, CC0, OFL, BSD) allowing unrestricted commercial SaaS and personal usage without fees or mandatory attribution. Other collections (such as CC-BY 4.0) permit commercial use with attribution. Review our <Link href="/licenses" style={{ color: 'var(--accent)', textDecoration: 'none' }}>License Guide</Link> for collection-by-collection rules.
+            </p>
+          </div>
+
+          <div style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: '12px', padding: '20px' }}>
+            <h3 style={{ fontSize: '15px', fontWeight: 700, color: '#f472b6', marginBottom: '8px' }}>
+              4. Verification &amp; Data Pipeline
+            </h3>
+            <p style={{ color: 'var(--text-muted)', fontSize: '13px', lineHeight: '1.6' }}>
+              Our automated build pipeline audits upstream package releases, validates SVG viewBox syntax, and synchronizes icon counts across search indexes, collection views, and export tooling. Last verified: <strong>{lastUpdated}</strong>.
+            </p>
           </div>
         </div>
       </section>

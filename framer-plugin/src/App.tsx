@@ -1,5 +1,6 @@
 import { framer, type DragCompleteResult } from '@framer/plugin'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import tablerSvgNames from './tabler-svg-names.json'
 
 framer.showUI({
   position: 'top right',
@@ -7,13 +8,17 @@ framer.showUI({
   height: 660,
 })
 
-const API_BASE = 'https://iconsearch.info'
+const API_BASE = 'https://www.iconsearch.info'
 const SEARCH_API_URL = `${API_BASE}/api/extension/icon-search`
 const AUTH_API_URL = `${API_BASE}/api`
-const ICONSEARCH_ORIGIN = new URL(API_BASE).origin
+const ICONSEARCH_ORIGIN = API_BASE
+const LEGACY_ICONSEARCH_ORIGIN = 'https://iconsearch.info'
 const ICONIFY_ORIGIN = 'https://api.iconify.design'
 const JSDELIVR_ORIGIN = 'https://cdn.jsdelivr.net'
 const TRUSTED_SVG_ORIGINS = new Set([ICONSEARCH_ORIGIN, ICONIFY_ORIGIN, JSDELIVR_ORIGIN])
+const TABLER_LIBRARIES = new Set(['tabler', 'tabler-icons', 'iconify-tabler'])
+// The curated catalog used React component names, which omit some SVG filename separators.
+const TABLER_SVG_ALIASES: Record<string, string> = tablerSvgNames.aliases
 const PRODUCT = 'framer'
 const SESSION_KEY = 'iconsearchFramerSession'
 const RECENT_KEY = 'iconsearchFramerRecent'
@@ -60,12 +65,14 @@ type IconResult = {
   iconifyName: string
 }
 
+type SourceSet = { id: string; name: string }
+
 type SearchResponse = {
   icons?: ApiIcon[]
   total?: number
   totalPages?: number
   facets?: {
-    iconifySets?: string[]
+    sourceSets?: SourceSet[]
   }
   error?: string
 }
@@ -81,7 +88,6 @@ type SearchPagePayload = {
   icons: IconResult[]
   total: number
   totalPages: number
-  iconifySets: string[]
 }
 
 type IconRenderOptions = {
@@ -110,6 +116,29 @@ const namedLibraries = [
   ['circum-icons', 'Circum Icons'],
   ['elusive-icons', 'Elusive Icons'],
 ] as const
+
+const libraryPrefixes: Record<string, string> = {
+  'lucide-icons': 'lucide',
+  heroicons: 'heroicons',
+  'tabler-icons': 'tabler',
+  'untitled-ui-icons': 'untitled-ui-icons',
+  'phosphor-icons': 'ph',
+  'remix-icon': 'ri',
+  'feather-icons': 'feather',
+  'bootstrap-icons': 'bi',
+  'radix-icons': 'radix-icons',
+  iconoir: 'iconoir',
+  ionicons: 'ion',
+  octicons: 'octicon',
+  'ant-design-icons': 'ant-design',
+  devicons: 'devicon',
+  teenyicons: 'teenyicons',
+  'circum-icons': 'circum',
+  'elusive-icons': 'el',
+}
+const bundledSourceSets: SourceSet[] = namedLibraries
+  .map(([id, name]) => ({ id: libraryPrefixes[id] || id, name }))
+  .sort((first, second) => first.name.localeCompare(second.name))
 
 const acronymParts = new Set(['ai', 'bi', 'fa', 'gis', 'ic', 'mdi', 'svg', 'ui'])
 const nonGraphicSvgTags = new Set([
@@ -151,10 +180,10 @@ function trimMap<K, V>(map: Map<K, V>, limit: number) {
 
 export function App() {
   const [session, setSession] = useState<Session | null>(() => readSession())
-  const [recent, setRecent] = useState<IconResult[]>(() => readJson<IconResult[]>(RECENT_KEY, []))
-  const [pinned, setPinned] = useState<IconResult[]>(() => readJson<IconResult[]>(PINNED_KEY, []))
+  const [recent, setRecent] = useState(() => readStoredIcons(RECENT_KEY))
+  const [pinned, setPinned] = useState(() => readStoredIcons(PINNED_KEY))
   const [icons, setIcons] = useState<IconResult[]>([])
-  const [iconifySets, setIconifySets] = useState<string[]>([])
+  const [sourceSets, setSourceSets] = useState(bundledSourceSets)
   const [query, setQuery] = useState('')
   const [library, setLibrary] = useState('all')
   const [style, setStyle] = useState('all')
@@ -163,15 +192,16 @@ export function App() {
   const [iconColor, setIconColor] = useState(DEFAULT_ICON_COLOR)
   const [useOriginalColors, setUseOriginalColors] = useState(true)
   const [showPinnedOnly, setShowPinnedOnly] = useState(false)
-  const [total, setTotal] = useState(0)
   const [totalPages, setTotalPages] = useState(0)
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(false)
+  const [loadMoreFailed, setLoadMoreFailed] = useState(false)
   const [authLoading, setAuthLoading] = useState(false)
+  const [approvalUrl, setApprovalUrl] = useState('')
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
   const requestIdRef = useRef(0)
-  const iconsLengthRef = useRef(0)
+  const iconsRef = useRef<IconResult[]>([])
   const recentLengthRef = useRef(0)
   const loadingRef = useRef(false)
   const pageRef = useRef(1)
@@ -203,18 +233,14 @@ export function App() {
   const homeIcons = useMemo(() => mergeUniqueIcons(pinned.concat(recent)), [pinned, recent])
   const pinnedIds = useMemo(() => new Set(pinned.map((icon) => icon.id)), [pinned])
   const displayIcons = showPinnedOnly ? pinned : showHome ? homeIcons : icons
-
-  useEffect(() => {
-    iconsLengthRef.current = icons.length
-  }, [icons.length])
+  const hasMore = !showHome && !showPinnedOnly && page < totalPages
+  const resultCount = hasMore
+    ? `${icons.length.toLocaleString('en-US')} shown`
+    : `${icons.length.toLocaleString('en-US')} ${icons.length === 1 ? 'result' : 'results'}`
 
   useEffect(() => {
     recentLengthRef.current = recent.length
   }, [recent.length])
-
-  useEffect(() => {
-    loadingRef.current = loading
-  }, [loading])
 
   useEffect(() => {
     pageRef.current = page
@@ -284,13 +310,20 @@ export function App() {
       if (!response.ok) return
 
       const payload = await response.json() as SearchResponse
-      const sets = Array.isArray(payload.facets?.iconifySets)
-        ? payload.facets.iconifySets.filter((set): set is string => typeof set === 'string')
-        : []
-
-      if (sets.length > 0) setIconifySets(sets)
+      const sets = new Map<string, SourceSet>()
+      if (Array.isArray(payload.facets?.sourceSets)) {
+        for (const set of payload.facets.sourceSets) {
+          if (typeof set?.id === 'string' && /^[a-z0-9][a-z0-9-]*$/.test(set.id) &&
+              set.id !== 'all' && typeof set.name === 'string' && set.name.trim()) {
+            sets.set(set.id, { id: set.id, name: set.name.trim() })
+          }
+        }
+      }
+      if (sets.size) {
+        setSourceSets([...sets.values()].sort((first, second) => first.name.localeCompare(second.name)))
+      }
     } catch {
-      // The hard-coded collection count keeps the UI honest while offline checks fail.
+      // Keep the bundled options if the live catalog request fails.
     }
   }, [token])
 
@@ -303,7 +336,7 @@ export function App() {
     url.searchParams.set('page', String(nextPage))
     url.searchParams.set('sort', 'relevance')
     url.searchParams.set('legalOnly', snapshot.legalOnly ? '1' : '0')
-    applyLibraryParams(url, snapshot.library)
+    if (snapshot.library !== 'all') url.searchParams.set('sourceSet', snapshot.library)
     if (snapshot.style !== 'all') url.searchParams.set('style', snapshot.style)
 
     const response = await fetch(url.toString(), {
@@ -317,15 +350,11 @@ export function App() {
       : []
     const nextTotal = Number(payload.total) || nextIcons.length
     const nextTotalPages = Number(payload.totalPages) || Math.ceil(nextTotal / PAGE_SIZE)
-    const nextIconifySets = Array.isArray(payload.facets?.iconifySets)
-      ? payload.facets.iconifySets.filter((set): set is string => typeof set === 'string')
-      : []
 
     return {
       icons: nextIcons,
       total: nextTotal,
       totalPages: nextTotalPages,
-      iconifySets: nextIconifySets,
     }
   }, [token])
 
@@ -380,9 +409,10 @@ export function App() {
     const hasFilter = library !== 'all' || style !== 'all'
     if (trimmedQuery.length === 1 || (!trimmedQuery && !hasFilter)) {
       setIcons([])
-      setTotal(0)
       setTotalPages(0)
       setPage(1)
+      setLoading(false)
+      loadingRef.current = false
       pageCacheRef.current.clear()
       setStatus(recentLengthRef.current ? 'Showing saved icons.' : `${SEARCHABLE_ICON_COUNT.toLocaleString('en-US')} online icons ready.`)
       return
@@ -400,6 +430,7 @@ export function App() {
     requestIdRef.current = requestId
     loadingRef.current = true
     if (!append || !hasResolvedCachedPage) setLoading(true)
+    setLoadMoreFailed(false)
     setError('')
     if (!append || !hasResolvedCachedPage) {
       setStatus(append ? 'Loading more icons...' : 'Searching online...')
@@ -409,16 +440,14 @@ export function App() {
       const payload = await readSearchPage(snapshot, nextPage)
       if (requestId !== requestIdRef.current) return
 
-      const shown = append ? iconsLengthRef.current + payload.icons.length : payload.icons.length
-      setIcons((current) => append ? current.concat(payload.icons) : payload.icons)
+      const nextIcons = mergeUniqueIcons(append ? iconsRef.current.concat(payload.icons) : payload.icons)
+      iconsRef.current = nextIcons
+      setIcons(nextIcons)
       setPage(nextPage)
-      setTotal(payload.total)
       setTotalPages(payload.totalPages)
-      setStatus(`${shown.toLocaleString('en-US')} shown from ${payload.total.toLocaleString('en-US')} online results.`)
-
-      if (payload.iconifySets.length > 0) {
-        setIconifySets((current) => payload.iconifySets.length > current.length ? payload.iconifySets : current)
-      }
+      setStatus(nextPage < payload.totalPages
+        ? `${nextIcons.length.toLocaleString('en-US')} shown from ${payload.total.toLocaleString('en-US')} catalog matches.`
+        : `${nextIcons.length.toLocaleString('en-US')} unique ${nextIcons.length === 1 ? 'icon' : 'icons'} found.`)
 
       if (payload.icons.length === 0 && !append) {
         setError('No icons found. Try a broader query or another library.')
@@ -427,6 +456,7 @@ export function App() {
       }
     } catch (searchError) {
       if (requestId !== requestIdRef.current) return
+      setLoadMoreFailed(append)
       setError(searchError instanceof Error ? searchError.message : 'Online search failed.')
       setStatus('Could not load icons.')
     } finally {
@@ -449,16 +479,30 @@ export function App() {
 
   useEffect(() => {
     if (!canSearch) return
+    iconsRef.current = []
+    setIcons([])
+    if (scrollingRef.current) scrollingRef.current.scrollTop = 0
+    setPage(1)
+    setTotalPages(0)
+    setLoadMoreFailed(false)
+    setError('')
+    setLoading(true)
+    loadingRef.current = true
     const timer = window.setTimeout(() => {
       void search({ nextPage: 1, append: false })
     }, 220)
-    return () => window.clearTimeout(timer)
+    return () => {
+      window.clearTimeout(timer)
+      requestIdRef.current += 1
+      loadingRef.current = false
+    }
   }, [canSearch, search])
 
   const beginSignIn = async () => {
     setAuthLoading(true)
     setError('')
-    setStatus('Opening secure sign-in in your browser...')
+    setApprovalUrl('')
+    setStatus('Preparing browser sign-in...')
 
     try {
       const startResponse = await fetch(`${AUTH_API_URL}/device/start`, {
@@ -476,11 +520,13 @@ export function App() {
       if (!startResponse.ok) throw new Error(startPayload.error || 'Could not start sign-in.')
 
       const deviceCode = startPayload.deviceCode
-      const verificationUrl = startPayload.verificationUriComplete
-      if (!deviceCode || !verificationUrl) throw new Error('The sign-in response was incomplete.')
+      const verificationUrl = normalizeIconSearchUrl(startPayload.verificationUriComplete || '')
+      if (!deviceCode || !verificationUrl.startsWith(`${ICONSEARCH_ORIGIN}/connect?`)) {
+        throw new Error('The sign-in response was incomplete.')
+      }
 
-      window.open(verificationUrl, '_blank', 'noopener,noreferrer')
-      setStatus('Approve the browser page. This plugin will update automatically.')
+      setApprovalUrl(verificationUrl)
+      setStatus('Open the approval page and return here after connecting.')
 
       const deadline = Date.now() + (Number(startPayload.expiresIn) || 600) * 1000
       const interval = Math.max(2, Number(startPayload.interval) || 3) * 1000
@@ -516,6 +562,7 @@ export function App() {
     } catch (signInError) {
       setError(signInError instanceof Error ? signInError.message : 'Could not connect your account.')
     } finally {
+      setApprovalUrl('')
       setAuthLoading(false)
     }
   }
@@ -614,20 +661,20 @@ export function App() {
 
   const loadMore = useCallback(() => {
     if (loadingRef.current || showHomeRef.current) return
-    if (totalPagesRef.current && pageRef.current >= totalPagesRef.current) return
+    if (pageRef.current >= totalPagesRef.current) return
     loadingRef.current = true
     void search({ nextPage: pageRef.current + 1, append: true })
   }, [search])
 
   const handleScroll = useCallback(() => {
     const node = scrollingRef.current
-    if (!node) return
+    if (!node || loadMoreFailed) return
     const remaining = node.scrollHeight - node.scrollTop - node.clientHeight
     if (remaining < LOAD_AHEAD_PX) loadMore()
-  }, [loadMore])
+  }, [loadMore, loadMoreFailed])
 
   useEffect(() => {
-    if (!token || showHome || showPinnedOnly || loading || displayIcons.length === 0) return
+    if (!token || !hasMore || loading || loadMoreFailed) return
     const node = scrollingRef.current
     if (!node) return
     const remaining = node.scrollHeight - node.scrollTop - node.clientHeight
@@ -635,7 +682,7 @@ export function App() {
 
     const timer = window.setTimeout(loadMore, AUTO_REFILL_DELAY_MS)
     return () => window.clearTimeout(timer)
-  }, [displayIcons.length, loading, loadMore, showHome, showPinnedOnly, token])
+  }, [displayIcons.length, hasMore, loading, loadMore, loadMoreFailed, page, token])
 
   useEffect(() => {
     if (!token || displayIcons.length === 0) return
@@ -665,7 +712,11 @@ export function App() {
           <button type="button" onClick={() => void beginSignIn()} disabled={authLoading} className="primary-button">
             {authLoading ? 'Waiting for approval...' : 'Sign in with IconSearch'}
           </button>
-          <div className="trust-line">18 named libraries + 227 Iconify collections. Online-only results.</div>
+          {approvalUrl && (
+            <a className="approval-link" href={approvalUrl} target="_blank" rel="noopener noreferrer">
+              Open approval page
+            </a>
+          )}
         </section>
 
         {status && <p className="status-line">{status}</p>}
@@ -711,17 +762,9 @@ export function App() {
             aria-label="Library"
           >
             <option value="all">All libraries</option>
-            <optgroup label="Named libraries">
-              {namedLibraries.map(([id, label]) => (
-                <option key={id} value={id}>{label}</option>
-              ))}
-            </optgroup>
-            <optgroup label="Iconify">
-              <option value="iconify">All Iconify</option>
-              {iconifySets.map((set) => (
-                <option key={set} value={`iconify:${set}`}>{formatIconifySet(set)}</option>
-              ))}
-            </optgroup>
+            {sourceSets.map(({ id, name }) => (
+              <option key={id} value={id}>{name}</option>
+            ))}
           </select>
 
           <select
@@ -799,7 +842,7 @@ export function App() {
             >
               Pinned {pinned.length}
             </button>
-            <span>{showPinnedOnly ? 'Pinned' : showHome ? 'Recent' : `${icons.length.toLocaleString('en-US')} / ${total.toLocaleString('en-US')}`}</span>
+            <span>{showPinnedOnly ? 'Pinned' : showHome ? 'Recent' : loading && !icons.length ? 'Searching…' : resultCount}</span>
           </div>
         </div>
       </header>
@@ -814,7 +857,7 @@ export function App() {
           <div className="icon-grid">
             {displayIcons.map((icon) => (
               <IconCard
-                key={icon.id}
+                key={`${icon.id}:${icon.svgUrl}`}
                 icon={icon}
                 isPinned={pinnedIds.has(icon.id)}
                 onInsert={insertIcon}
@@ -834,6 +877,11 @@ export function App() {
               <span key={index} aria-hidden="true" />
             ))}
           </div>
+        )}
+        {hasMore && (
+          <button type="button" className="ghost-button load-more-button" disabled={loading} onClick={loadMore}>
+            {loading ? 'Loading icons…' : loadMoreFailed ? 'Retry loading icons' : 'Load more icons'}
+          </button>
         )}
       </section>
 
@@ -866,6 +914,8 @@ function IconCard({
   renderOptions,
 }: IconCardProps) {
   const cardRef = useRef<HTMLElement | null>(null)
+  const [previewIndex, setPreviewIndex] = useState(0)
+  const previewUrl = getSvgUrls(icon)[previewIndex]
 
   useEffect(() => {
     const node = cardRef.current
@@ -880,9 +930,9 @@ function IconCard({
 
           return {
             type: 'svg',
-            svg: svg || createRemoteSvgShell(icon, renderOptions),
+            svg: svg || createRemoteSvgShell(previewUrl || icon.svgUrl, renderOptions),
             name: `${safeFileName(icon.name)}.svg`,
-            previewImage: icon.svgUrl,
+            previewImage: previewUrl,
             invertInDarkMode: false,
           }
         },
@@ -891,7 +941,7 @@ function IconCard({
     } catch {
       return undefined
     }
-  }, [getDragSvg, icon, onDragComplete, onPrepareDrag, renderOptions])
+  }, [getDragSvg, icon, onDragComplete, onPrepareDrag, previewUrl, renderOptions])
 
   return (
     <article
@@ -907,7 +957,18 @@ function IconCard({
         onFocus={() => onPrepareDrag(icon)}
       >
         <span className="icon-preview">
-          <img alt="" src={icon.svgUrl} loading="lazy" decoding="async" />
+          {previewUrl ? (
+            <img
+              key={previewUrl}
+              alt=""
+              src={previewUrl}
+              loading="lazy"
+              decoding="async"
+              onError={() => setPreviewIndex(previewIndex + 1)}
+            />
+          ) : (
+            <span className="icon-preview-unavailable">No preview</span>
+          )}
         </span>
         <span className="icon-name">{icon.name}</span>
         <span className="icon-library">{shortLibraryLabel(icon.libraryName)}</span>
@@ -933,26 +994,17 @@ function authHeaders(token: string) {
   }
 }
 
-function applyLibraryParams(url: URL, value: string) {
-  if (value === 'all') return
-  if (value === 'iconify') {
-    url.searchParams.set('lib', 'iconify')
-    return
-  }
-  if (value.startsWith('iconify:')) {
-    url.searchParams.set('lib', 'iconify')
-    url.searchParams.set('iconifySet', value.slice('iconify:'.length))
-    return
-  }
-  url.searchParams.set('lib', value)
-}
-
 function normalizeIcon(value: ApiIcon): IconResult | null {
   const name = String(value.name || '')
   const library = String(value.library || '')
   if (!name || !library) return null
 
-  const svgUrl = normalizeSvgUrl(String(value.svgUrl || ''), library, name)
+  const assetName = TABLER_LIBRARIES.has(library) && Object.prototype.hasOwnProperty.call(TABLER_SVG_ALIASES, name)
+    ? TABLER_SVG_ALIASES[name]
+    : name
+  const svgUrl = assetName !== name
+    ? `${ICONSEARCH_ORIGIN}/api/svg/tabler/${assetName}`
+    : normalizeSvgUrl(String(value.svgUrl || ''), library, name)
   if (!svgUrl) return null
 
   return {
@@ -961,7 +1013,7 @@ function normalizeIcon(value: ApiIcon): IconResult | null {
     library,
     libraryName: String(value.libraryName || getLibraryLabel(library)),
     svgUrl,
-    iconifyName: String(value.iconifyName || toIconifyName(library, name)),
+    iconifyName: assetName !== name ? `tabler:${assetName}` : String(value.iconifyName || toIconifyName(library, name)),
   }
 }
 
@@ -976,33 +1028,13 @@ function normalizeSvgUrl(url: string, library: string, name: string) {
 
   const trustedUrl = normalizeTrustedSvgUrl(url)
   if (trustedUrl) return trustedUrl
-  if (url.startsWith('//') || /^https?:\/\//i.test(url)) return ''
-
-  const prefixes: Record<string, string> = {
-    'lucide-icons': 'lucide',
-    heroicons: 'heroicons',
-    'tabler-icons': 'tabler',
-    'untitled-ui-icons': 'untitled-ui-icons',
-    'phosphor-icons': 'ph',
-    'remix-icon': 'ri',
-    'feather-icons': 'feather',
-    'bootstrap-icons': 'bi',
-    'radix-icons': 'radix-icons',
-    iconoir: 'iconoir',
-    ionicons: 'ion',
-    octicons: 'octicon',
-    'ant-design-icons': 'ant-design',
-    devicons: 'devicon',
-    teenyicons: 'teenyicons',
-    'circum-icons': 'circum',
-    'elusive-icons': 'el',
-  }
+  if (url) return ''
 
   if (library.startsWith('iconify-')) {
     return normalizeTrustedSvgUrl(`${ICONIFY_ORIGIN}/${library.replace(/^iconify-/, '')}/${dashedName}.svg`)
   }
 
-  const prefix = prefixes[library]
+  const prefix = libraryPrefixes[library]
   return prefix ? normalizeTrustedSvgUrl(`${ICONIFY_ORIGIN}/${prefix}/${dashedName}.svg`) : ''
 }
 
@@ -1010,12 +1042,10 @@ function normalizeTrustedSvgUrl(value: string) {
   const trimmed = value.trim()
   if (!trimmed) return ''
 
-  const normalized = trimmed.startsWith('//') ? `https:${trimmed}` : trimmed
-  if (!/^https?:\/\//i.test(normalized)) return ''
-
   try {
-    const parsed = new URL(normalized)
-    if (parsed.protocol !== 'https:') return ''
+    const parsed = new URL(trimmed, ICONSEARCH_ORIGIN)
+    if (parsed.username || parsed.password) return ''
+    if (parsed.origin === LEGACY_ICONSEARCH_ORIGIN) parsed.hostname = new URL(ICONSEARCH_ORIGIN).hostname
     if (!TRUSTED_SVG_ORIGINS.has(parsed.origin)) return ''
     return parsed.toString()
   } catch {
@@ -1023,31 +1053,13 @@ function normalizeTrustedSvgUrl(value: string) {
   }
 }
 
-function isTrustedSvgUrl(value: string) {
-  return Boolean(normalizeTrustedSvgUrl(value))
+function normalizeIconSearchUrl(value: string) {
+  const url = normalizeTrustedSvgUrl(value)
+  return url.startsWith(`${ICONSEARCH_ORIGIN}/`) ? url : ''
 }
 
 function toIconifyName(library: string, name: string) {
-  const prefixMap: Record<string, string> = {
-    'lucide-icons': 'lucide',
-    heroicons: 'heroicons',
-    'tabler-icons': 'tabler',
-    'untitled-ui-icons': 'untitled-ui-icons',
-    'phosphor-icons': 'ph',
-    'remix-icon': 'ri',
-    'feather-icons': 'feather',
-    'bootstrap-icons': 'bi',
-    'radix-icons': 'radix-icons',
-    iconoir: 'iconoir',
-    ionicons: 'ion',
-    octicons: 'octicon',
-    'ant-design-icons': 'ant-design',
-    devicons: 'devicon',
-    teenyicons: 'teenyicons',
-    'circum-icons': 'circum',
-    'elusive-icons': 'el',
-  }
-  const prefix = library.startsWith('iconify-') ? library.replace(/^iconify-/, '') : prefixMap[library]
+  const prefix = library.startsWith('iconify-') ? library.replace(/^iconify-/, '') : libraryPrefixes[library]
   return `${prefix || library}:${name.replace(/_/g, '-')}`
 }
 
@@ -1067,15 +1079,35 @@ function formatIconifySet(value: string) {
 }
 
 async function fetchSvg(icon: IconResult) {
-  if (!isTrustedSvgUrl(icon.svgUrl)) {
-    throw new Error('SVG source is not on the trusted IconSearch allowlist.')
+  for (const url of getSvgUrls(icon)) {
+    try {
+      const response = await fetch(url, { headers: { accept: 'image/svg+xml,text/plain,*/*' } })
+      if (!response.ok) continue
+      const text = (await response.text()).trim()
+      if (/<svg\b/i.test(text)) return text
+    } catch {
+      // Try the next trusted source if the request fails.
+    }
   }
+  throw new Error('Could not load the SVG for this icon.')
+}
 
-  const response = await fetch(icon.svgUrl, { headers: { accept: 'image/svg+xml,text/plain,*/*' } })
-  if (!response.ok) throw new Error(`SVG source returned ${response.status}`)
-  const text = await response.text()
-  if (!text.includes('<svg')) throw new Error('The source did not return SVG markup.')
-  return text.trim()
+function getSvgUrls(icon: IconResult) {
+  const primary = normalizeTrustedSvgUrl(icon.svgUrl)
+  const sources = primary ? [primary] : []
+  const match = /^([a-z0-9-]+):([a-z0-9_-]+)(?:\.svg)?$/i.exec(icon.iconifyName)
+  if (!match || icon.library === 'patternfly-icons' || icon.library === 'untitled-ui-icons') return sources
+
+  const fallback = `${ICONIFY_ORIGIN}/${match[1]}/${match[2]}.svg`
+  if (fallback !== primary) sources.push(fallback)
+  if (TABLER_LIBRARIES.has(icon.library) && match[1] === 'tabler') {
+    const filled = match[2].endsWith('-filled')
+    const name = filled ? match[2].slice(0, -'-filled'.length) : match[2]
+    const style = filled ? 'filled' : 'outline'
+    const packagedSvg = `${JSDELIVR_ORIGIN}/npm/@tabler/icons@${tablerSvgNames.version}/icons/${style}/${name}.svg`
+    if (!sources.includes(packagedSvg)) sources.push(packagedSvg)
+  }
+  return sources
 }
 
 function mergeUniqueIcons(items: IconResult[]) {
@@ -1172,8 +1204,8 @@ function prepareSvgForFramer(svg: string, options: IconRenderOptions) {
   return new XMLSerializer().serializeToString(root)
 }
 
-function createRemoteSvgShell(icon: IconResult, options: IconRenderOptions) {
-  const url = escapeXml(icon.svgUrl)
+function createRemoteSvgShell(svgUrl: string, options: IconRenderOptions) {
+  const url = escapeXml(svgUrl)
   const size = formatSvgNumber(options.size)
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">`,
@@ -1273,6 +1305,13 @@ function readJson<T>(key: string, fallback: T): T {
   } catch {
     return fallback
   }
+}
+
+function readStoredIcons(key: string) {
+  const stored = readJson<ApiIcon[]>(key, [])
+  return Array.isArray(stored)
+    ? stored.filter(Boolean).map(normalizeIcon).filter((icon): icon is IconResult => icon !== null)
+    : []
 }
 
 function readSession() {

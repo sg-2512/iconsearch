@@ -32,38 +32,11 @@ export async function POST(request: Request) {
   if (!token) return oauthJson({ error: 'invalid_request' }, 400)
 
   try {
-    const tokenHash = hashOauthToken(token, config)
-    const [{ data: accessToken }, { data: refreshToken }] = await Promise.all([
-      admin
-        .from('oauth_access_tokens')
-        .select('user_id,client_id')
-        .eq('token_hash', tokenHash)
-        .maybeSingle(),
-      admin
-        .from('oauth_refresh_tokens')
-        .select('user_id,client_id')
-        .eq('token_hash', tokenHash)
-        .maybeSingle(),
-    ])
-
-    const grant = accessToken || refreshToken
-    if (grant && grant.client_id === config.clientId) {
-      const revokedAt = new Date().toISOString()
-      await Promise.all([
-        admin
-          .from('oauth_access_tokens')
-          .update({ revoked_at: revokedAt })
-          .eq('user_id', grant.user_id)
-          .eq('client_id', grant.client_id)
-          .is('revoked_at', null),
-        admin
-          .from('oauth_refresh_tokens')
-          .update({ revoked_at: revokedAt })
-          .eq('user_id', grant.user_id)
-          .eq('client_id', grant.client_id)
-          .is('revoked_at', null),
-      ])
-    }
+    const { error } = await admin.rpc('revoke_canva_grant', {
+      p_client_id: config.clientId,
+      p_token_hash: hashOauthToken(token, config),
+    })
+    if (error) throw error
 
     return new Response(null, {
       status: 200,
@@ -72,8 +45,7 @@ export async function POST(request: Request) {
         Pragma: 'no-cache',
       },
     })
-  } catch (error) {
-    console.error('Could not revoke Canva OAuth grant:', error)
+  } catch {
     return oauthJson({ error: 'server_error' }, 500)
   }
 }

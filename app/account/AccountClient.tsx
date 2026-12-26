@@ -1,5 +1,7 @@
 'use client'
 
+import ConnectedDevices from './ConnectedDevices'
+
 import { useEffect, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
 import dynamic from 'next/dynamic'
@@ -25,6 +27,7 @@ type Entitlement = {
     | 'adobe'
     | 'penpot'
     | 'sketch'
+    | 'obsidian'
   tier: 'free' | 'founder'
   status: 'active' | 'revoked'
   founder_number: number | null
@@ -39,6 +42,7 @@ const products = [
   { id: 'adobe', label: 'Adobe Express plugin' },
   { id: 'penpot', label: 'Penpot plugin' },
   { id: 'sketch', label: 'Sketch plugin' },
+  { id: 'obsidian', label: 'Obsidian plugin' },
   { id: 'raycast', label: 'Raycast extension' },
   { id: 'mcp', label: 'MCP server' },
   { id: 'jetbrains', label: 'JetBrains plugin' },
@@ -117,6 +121,7 @@ export default function AccountClient() {
           </div>
 
           <ApiKeyPanel />
+          <ConnectedDevices key={user.id} products={products} />
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '16px', marginTop: '18px' }}>
             {products.map((product) => {

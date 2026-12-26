@@ -45,7 +45,7 @@ async function login() {
     body: JSON.stringify({ product: PRODUCT, clientName: "IconSearch Tailwind CLI" }),
   });
 
-  const verificationUrl = safeVerificationUrl(start.verificationUriComplete);
+  const verificationUrl = safeVerificationUrl(start.verificationUriComplete, apiBaseUrl);
   console.log("\nConnect IconSearch Tailwind in your browser:");
   console.log(verificationUrl);
   console.log("\nSign up or sign in, then approve the connection. Waiting for approval...");
@@ -137,9 +137,13 @@ async function readJson(response) {
   }
 }
 
-function safeVerificationUrl(value) {
+function safeVerificationUrl(value, apiBaseUrl) {
   const url = new URL(String(value || ""));
-  if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("IconSearch returned an invalid sign-in URL.");
+  if (url.origin !== new URL(apiBaseUrl).origin || url.pathname !== "/connect" ||
+      url.searchParams.get("product") !== PRODUCT || !/^icu_[\w-]{22}$/.test(url.searchParams.get("userCode") || "") ||
+      url.searchParams.has("code")) {
+    throw new Error("IconSearch returned an invalid sign-in URL.");
+  }
   return url.toString();
 }
 

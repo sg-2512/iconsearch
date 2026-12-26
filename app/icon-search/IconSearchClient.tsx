@@ -396,7 +396,7 @@ const IconCard = memo(({
 })
 IconCard.displayName = 'IconCard'
 
-export default function IconSearchClient({ initialData }: { initialData?: ApiResponse }) {
+export default function IconSearchClient() {
   const searchParams = useSearchParams()
   const initialSearchState = readSearchState(searchParams)
   const [query, setQuery] = useState(initialSearchState.query)
@@ -411,11 +411,11 @@ export default function IconSearchClient({ initialData }: { initialData?: ApiRes
   const [sortTouched, setSortTouched] = useState(initialSearchState.hasExplicitSort)
   const [legalOnly, setLegalOnly] = useState(initialSearchState.legalOnly)
   const [currentPage, setCurrentPage] = useState(initialSearchState.currentPage)
-  const [loading, setLoading] = useState(!initialData)
-  const [results, setResults] = useState<ApiResponse>(initialData || { icons: [], total: 0, page: 1, limit: 80, totalPages: 1 })
-  const [catalog, setCatalog] = useState({
+  const [loading, setLoading] = useState(true)
+  const [results, setResults] = useState<ApiResponse>({ icons: [], total: 0, page: 1, limit: 80, totalPages: 1 })
+  const [catalog, setCatalog] = useState<{ libraries: string[]; iconifySets: string[] }>({
     libraries: namedLibraries.map((library) => library.id),
-    iconifySets: initialData?.facets?.iconifySets || [],
+    iconifySets: [],
   })
   const [selectedIcon, setSelectedIcon] = useState<Icon | null>(null)
   const [svgContent, setSvgContent] = useState('')
@@ -697,6 +697,7 @@ export default function IconSearchClient({ initialData }: { initialData?: ApiRes
       const names = cart.map(i => i.icon.name).join(',')
       trackExport({
         format: 'zip',
+        method: 'download',
         iconCount: cart.length,
         libraries: libSet,
         iconNames: names,

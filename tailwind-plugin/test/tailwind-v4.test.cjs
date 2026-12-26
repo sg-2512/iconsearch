@@ -22,7 +22,7 @@ const { compile } = require("tailwindcss");
   const css = result.build(["is-icon-[lucide--home]"]);
 
   assert.match(css, /is-icon/);
-  assert.match(css, /https:\/\/api\.iconify\.design\/lucide\/home\.svg/);
+  assert.match(css, /https:\/\/www\.iconsearch\.info\/api\/svg\/lucide\/home\?v=v1/);
   assert.match(css, /background-color:\s*currentColor/);
 
   console.log("IconSearch Tailwind v4 smoke test passed.");

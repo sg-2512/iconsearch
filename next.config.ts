@@ -18,6 +18,9 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   compress: true,
+  outputFileTracingIncludes: {
+    "/api/icon-preview/*/*": ["./data/untitled-ui-icons/*.svg"],
+  },
   experimental: {
     optimizePackageImports: [
       "lucide-react",
@@ -35,9 +38,22 @@ const nextConfig: NextConfig = {
     return {
       beforeFiles: [
         {
+          source: "/untitled-ui-icons/:name",
+          destination: "/api/icon-preview/untitled-ui-icons/:name",
+        },
+        {
           source: "/sitemap.xml",
           destination: "/api/sitemap-index",
         },
+        ...(process.env.NODE_ENV === "development"
+          ? [
+              // Penpot expects the install URL to end in /manifest.json.
+              { source: "/penpot/:build(local|dev)/manifest.json", destination: "/penpot/manifest.local.json" },
+              { source: "/penpot/:build(local|dev)/code.local.js", destination: "/penpot/code.local.js" },
+              { source: "/penpot/:build(local|dev)/icon.png", destination: "/penpot/icon.png" },
+              { source: "/penpot/dev/index.html", destination: "/penpot/index.html" },
+            ]
+          : []),
       ],
       afterFiles: [],
       fallback: [],
@@ -102,18 +118,8 @@ const nextConfig: NextConfig = {
         permanent: true,
       },
       {
-        source: "/blog/how-to-use-svg-icons-in-react",
-        destination: "/react-icons",
-        permanent: true,
-      },
-      {
         source: "/blog/react-icons-vs-lucide-react-2026",
         destination: "/react-icons",
-        permanent: true,
-      },
-      {
-        source: "/blog/how-to-choose-right-icons-for-ui",
-        destination: "/free-svg-icons",
         permanent: true,
       },
       {
@@ -150,6 +156,14 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
+      ...["connect", "account", "auth", "oauth"].map((path) => ({
+        source: `/${path}/:path*`,
+        headers: [
+          { key: "Cache-Control", value: "private, no-store" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+        ],
+      })),
       {
         source: "/penpot/:path*",
         headers: [
@@ -163,11 +177,14 @@ const nextConfig: NextConfig = {
             key: "Permissions-Policy",
             value: "camera=(), microphone=(), geolocation=()",
           },
-          { key: "Cache-Control", value: "public, max-age=300, must-revalidate" },
+          {
+            key: "Cache-Control",
+            value: process.env.NODE_ENV === "development" ? "no-store" : "public, max-age=300, must-revalidate",
+          },
         ],
       },
       {
-        source: "/penpot/index.html",
+        source: "/penpot/:build(dev)?/index.html",
         headers: [
           {
             key: "Content-Security-Policy",

@@ -1,6 +1,9 @@
 import { existsSync, readFileSync } from 'fs'
 import path from 'path'
 import { NextResponse } from 'next/server'
+import sharp from 'sharp'
+import { getIconSourceSetId } from '@/lib/icon-source-sets'
+import { validateSvg } from '@/lib/svg-validation'
 
 export const runtime = 'nodejs'
 
@@ -8,6 +11,8 @@ const SVG_HEADERS = {
   'Content-Type': 'image/svg+xml; charset=utf-8',
   'Cache-Control': 'public, max-age=31536000, immutable',
   'Access-Control-Allow-Origin': '*',
+  'Content-Security-Policy': "default-src 'none'; sandbox",
+  'X-Content-Type-Options': 'nosniff',
 }
 
 function normalizeName(name: string) {
@@ -42,7 +47,7 @@ function findPreviewFile(library: string, name: string) {
   }
 
   if (library === 'untitled-ui-icons') {
-    const root = path.join(process.cwd(), 'public', 'untitled-ui-icons')
+    const root = path.join(process.cwd(), 'data', 'untitled-ui-icons')
     const candidate = resolveWithin(root, `${name}.svg`)
     return candidate && existsSync(candidate) ? candidate : ''
   }
@@ -67,22 +72,34 @@ export async function GET(
   _request: Request,
   context: { params: Promise<{ library: string; name: string }> }
 ) {
-  const { library, name: rawName } = await context.params
+  const { library: requestedLibrary, name: rawName } = await context.params
+  const library = getIconSourceSetId(requestedLibrary)
   const name = normalizeName(rawName)
 
   if (!isSafeSegment(library) || !isSafeSegment(name)) {
     return NextResponse.json({ error: 'Invalid icon preview path' }, { status: 400 })
   }
 
-  const previewPath = findPreviewFile(library, name)
+  const previewPath = findPreviewFile(library === 'patternfly' ? 'patternfly-icons' : library === 'bi' ? 'bootstrap-icons' : library, name)
   if (!previewPath) {
     return NextResponse.json({ error: 'Icon preview not found' }, { status: 404 })
   }
 
-  return new NextResponse(normalizeSvgForImage(readFileSync(previewPath, 'utf8')), {
-    status: 200,
-    headers: SVG_HEADERS,
-  })
+  const svg = validateSvg(normalizeSvgForImage(readFileSync(previewPath, 'utf8')))
+  if (!svg) return NextResponse.json({ error: 'Icon preview not found' }, { status: 404 })
+
+  if (library === 'untitled-ui-icons') {
+    try {
+      const raster = await sharp(Buffer.from(svg), { limitInputPixels: 1024 * 1024 })
+        .resize(96, 96, { fit: 'inside' }).png().toBuffer()
+      return new NextResponse(new Uint8Array(raster), {
+        headers: { ...SVG_HEADERS, 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' },
+      })
+    } catch {
+      return NextResponse.json({ error: 'Icon preview not available' }, { status: 404 })
+    }
+  }
+  return new NextResponse(svg, { headers: SVG_HEADERS })
 }
 
 export async function OPTIONS() {

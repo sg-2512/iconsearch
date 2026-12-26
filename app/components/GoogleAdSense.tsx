@@ -1,13 +1,17 @@
 'use client'
 
 import { useEffect } from 'react'
+import { usePathname } from 'next/navigation'
+import { isSensitivePage } from '../../lib/telemetry-url'
 
 export default function GoogleAdSense({ client }: { client: string }) {
+  const pathname = usePathname()
   useEffect(() => {
+    if (!pathname || isSensitivePage(pathname)) return
     let loaded = false
 
     const loadAdSense = () => {
-      if (loaded || document.getElementById('google-adsense-script')) return
+      if (loaded || isSensitivePage(window.location.pathname) || document.getElementById('google-adsense-script')) return
       loaded = true
       cleanup()
 
@@ -29,7 +33,7 @@ export default function GoogleAdSense({ client }: { client: string }) {
     }
 
     return cleanup
-  }, [client])
+  }, [client, pathname])
 
   return null
 }

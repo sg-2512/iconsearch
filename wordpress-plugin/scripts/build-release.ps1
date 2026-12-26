@@ -5,14 +5,15 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 $pluginRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $distRoot = Join-Path $pluginRoot 'dist'
-$archivePath = Join-Path $distRoot 'iconsearch.zip'
+$slug = 'iconsearch-studio-inline-svg-icons'
+$archivePath = Join-Path $distRoot "$slug.zip"
 
 $releaseFiles = @(
-	@{ Source = 'iconsearch.php'; Entry = 'iconsearch/iconsearch.php' },
-	@{ Source = 'readme.txt'; Entry = 'iconsearch/readme.txt' },
-	@{ Source = 'uninstall.php'; Entry = 'iconsearch/uninstall.php' },
-	@{ Source = 'assets/editor.css'; Entry = 'iconsearch/assets/editor.css' },
-	@{ Source = 'assets/editor.js'; Entry = 'iconsearch/assets/editor.js' }
+	@{ Source = 'iconsearch.php'; Entry = "$slug/iconsearch.php" },
+	@{ Source = 'readme.txt'; Entry = "$slug/readme.txt" },
+	@{ Source = 'uninstall.php'; Entry = "$slug/uninstall.php" },
+	@{ Source = 'assets/editor.css'; Entry = "$slug/assets/editor.css" },
+	@{ Source = 'assets/editor.js'; Entry = "$slug/assets/editor.js" }
 )
 
 New-Item -ItemType Directory -Path $distRoot -Force | Out-Null

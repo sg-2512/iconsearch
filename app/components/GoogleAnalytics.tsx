@@ -1,58 +1,42 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
+import { usePathname } from 'next/navigation'
+import { startGoogleAnalytics } from '../../lib/google-analytics'
+import { Analytics } from '@vercel/analytics/next'
+import { isSensitivePage, telemetryPageUrl } from '../../lib/telemetry-url'
 
-declare global {
-  interface Window {
-    dataLayer: unknown[]
-    gtag?: (...args: unknown[]) => void
-  }
-}
+export default function GoogleAnalytics() {
+  const pathname = usePathname()
+  const previousPath = useRef<string | null>(null)
 
-export default function GoogleAnalytics({ gaId }: { gaId: string }) {
   useEffect(() => {
-    // 1. Initialize dataLayer & gtag immediately to capture any early events in memory without error
-    window.dataLayer = window.dataLayer || []
-    if (!window.gtag) {
-      window.gtag = function gtag(...args: unknown[]) {
-        window.dataLayer.push(args)
-      }
-      window.gtag('js', new Date())
-      window.gtag('config', gaId)
+    if (!pathname || previousPath.current === pathname) return
+    if (isSensitivePage(pathname)) {
+      previousPath.current = null
+      return
     }
 
-    let loaded = false
-    const loadGtag = () => {
-      if (loaded || document.getElementById('google-analytics-script')) return
-      loaded = true
-      cleanup()
-
-      const script = document.createElement('script')
-      script.id = 'google-analytics-script'
-      script.async = true
-      script.src = `https://www.googletagmanager.com/gtag/js?id=${gaId}`
-      document.head.appendChild(script)
+    let previous = previousPath.current
+    if (!previous && document.referrer) {
+      const referrer = new URL(document.referrer)
+      if (referrer.origin === window.location.origin) previous = referrer.pathname
     }
+    previousPath.current = pathname
 
-    const events = ['scroll', 'touchstart', 'pointerdown', 'mousemove', 'keydown', 'click']
-    const options: AddEventListenerOptions = { passive: true, once: true }
+    const gtag = startGoogleAnalytics()
+    gtag?.('event', 'page_view', { page_location: telemetryPageUrl(window.location.href) })
+    const article = pathname.match(/^\/blog\/([^/]+)$/)?.[1]
+    const previousArticle = previous?.match(/^\/blog\/([^/]+)$/)?.[1]
 
-    events.forEach((event) => window.addEventListener(event, loadGtag, options))
-
-    const handleVisibility = () => {
-      if (document.visibilityState === 'hidden') {
-        loadGtag()
-      }
+    if (article) gtag?.('event', 'blog_article_view', { article_slug: article })
+    if (previousArticle && /^\/(?:icons(?:\/|$)|icon-search$|free-svg-icons$|categories(?:\/|$))/.test(pathname)) {
+      gtag?.('event', 'blog_catalog_continue', { article_slug: previousArticle, catalog_path: pathname })
     }
-    document.addEventListener('visibilitychange', handleVisibility, { once: true })
+  }, [pathname])
 
-    function cleanup() {
-      events.forEach((event) => window.removeEventListener(event, loadGtag))
-      document.removeEventListener('visibilitychange', handleVisibility)
-    }
-
-    return cleanup
-  }, [gaId])
-
-  return null
+  return pathname && !isSensitivePage(pathname) ? <Analytics beforeSend={(event) => {
+    const url = telemetryPageUrl(event.url)
+    return url && !isSensitivePage(window.location.pathname) ? { ...event, url } : null
+  }} /> : null
 }

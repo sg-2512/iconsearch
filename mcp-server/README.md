@@ -22,7 +22,7 @@ Browser device sign-in remains available as an alternative. If the server is dis
 
 1. Call `iconsearch_start_sign_in`.
 2. Open the returned verification URL and approve access.
-3. Call `iconsearch_finish_sign_in` with the returned device code.
+3. Call `iconsearch_finish_sign_in` in the same MCP process after approving the link.
 
 The official Codex MCP guide is available at <https://developers.openai.com/codex/mcp/>.
 
@@ -112,7 +112,7 @@ For website API development, set `ICONSEARCH_API_BASE=http://localhost:3000` in 
 
 ## Publishing
 
-Version `0.2.0` is public on [npm](https://www.npmjs.com/package/@iconsearch/mcp-server). Maintainers should follow [`docs/mcp-publishing.md`](../docs/mcp-publishing.md), inspect `npm pack --dry-run`, and publish future immutable versions only after the production API and package checks pass.
+Check [npm](https://www.npmjs.com/package/@iconsearch/mcp-server) for the latest published version. Run `npm pack --dry-run` and verify the production API before publishing a new version. See [`docs/mcp-publishing.md`](../docs/mcp-publishing.md) for release steps.
 
 ## Licence
 

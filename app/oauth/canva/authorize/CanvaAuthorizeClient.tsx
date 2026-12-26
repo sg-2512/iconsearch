@@ -29,17 +29,28 @@ export default function CanvaAuthorizeClient({ requestQuery }: Props) {
         return
       }
 
-      const { data } = await supabase.auth.getUser()
-      setUser(data.user)
-      setShowAuth(!data.user)
-      setChecking(false)
+      const params = new URLSearchParams(requestQuery)
+      const forceLogin = params.get('prompt') === 'login'
+
+      if (forceLogin) {
+        await supabase.auth.signOut()
+        setUser(null)
+        setShowAuth(true)
+        setChecking(false)
+      } else {
+        const { data } = await supabase.auth.getUser()
+        setUser(data.user)
+        setShowAuth(!data.user)
+        setChecking(false)
+      }
+
       const { data: subscription } = supabase.auth.onAuthStateChange((_event, session) => {
         setUser(session?.user || null)
       })
       unsubscribe = () => subscription.subscription.unsubscribe()
     })()
     return () => unsubscribe()
-  }, [])
+  }, [requestQuery])
 
   const decide = async (decision: 'approve' | 'deny') => {
     setSubmitting(true)

@@ -4,15 +4,15 @@ This plugin is a Framer canvas utility for searching icon metadata and inserting
 
 ## Remote Endpoints
 
-All authenticated IconSearch requests are scoped to `https://iconsearch.info`.
+All authenticated IconSearch requests are scoped to `https://www.iconsearch.info`.
 
 | Endpoint | Method | Data sent | Purpose |
 | --- | --- | --- | --- |
-| `https://iconsearch.info/api/device/start` | `POST` | `product: "framer"`, a short client name built from the browser user agent | Starts browser-based device sign-in |
-| `https://iconsearch.info/api/device/status` | `POST` | `deviceCode` returned by the start endpoint | Polls for sign-in completion |
-| `https://iconsearch.info/api/device/revoke` | `POST` | Bearer token in the `Authorization` header | Revokes the saved session on sign-out |
-| `https://iconsearch.info/api/entitlements/me` | `GET` | Bearer token in the `Authorization` header | Refreshes account access metadata |
-| `https://iconsearch.info/api/extension/icon-search` | `GET` | Search query, page, limit, sort, library/style/legal filters, `x-iconsearch-product: framer`, and bearer token | Searches icon metadata |
+| `https://www.iconsearch.info/api/device/start` | `POST` | `product: "framer"`, a short client name built from the browser user agent | Starts browser-based device sign-in |
+| `https://www.iconsearch.info/api/device/status` | `POST` | `deviceCode` returned by the start endpoint | Polls for sign-in completion |
+| `https://www.iconsearch.info/api/device/revoke` | `POST` | Bearer token in the `Authorization` header | Revokes the saved session on sign-out |
+| `https://www.iconsearch.info/api/entitlements/me` | `GET` | Bearer token in the `Authorization` header | Refreshes account access metadata |
+| `https://www.iconsearch.info/api/extension/icon-search` | `GET` | Search query, page, limit, sort, library/style/legal filters, `x-iconsearch-product: framer`, and bearer token | Searches icon metadata |
 
 The plugin also retrieves SVG markup from trusted HTTPS SVG origins only:
 
@@ -20,13 +20,13 @@ The plugin also retrieves SVG markup from trusted HTTPS SVG origins only:
 | --- | --- | --- |
 | `https://api.iconify.design` | SVG file path from an Iconify collection/name, no bearer token | Retrieves public Iconify SVG assets |
 | `https://cdn.jsdelivr.net` | SVG file path for supported public icon packages, no bearer token | Retrieves public SVG assets when a named library uses its package CDN |
-| `https://iconsearch.info` | SVG URL returned by the IconSearch API, no Framer project data | Retrieves IconSearch-hosted SVG assets |
+| `https://www.iconsearch.info` | SVG URL returned by the IconSearch API, no Framer project data | Retrieves IconSearch-hosted SVG assets |
 
 Any SVG URL outside these trusted HTTPS origins is rejected before preview, drag, or insert.
 
 ## Token And Browser Storage
 
-The device sign-in flow returns a bearer token from `https://iconsearch.info`. The plugin stores it in `sessionStorage` under `iconsearchFramerSession` together with account access metadata returned by the API. The token is used only in `Authorization` headers sent to `https://iconsearch.info` and can be revoked from the plugin by signing out. On launch and sign-in, the plugin removes any older `iconsearchFramerSession` value from `localStorage`.
+The device sign-in flow returns a bearer token from `https://www.iconsearch.info`. The plugin stores it in `sessionStorage` under `iconsearchFramerSession` together with account access metadata returned by the API. The token is used only in `Authorization` headers sent to `https://www.iconsearch.info` and can be revoked from the plugin by signing out. On launch and sign-in, the plugin removes any older `iconsearchFramerSession` value from `localStorage`.
 
 The plugin stores icon metadata in `localStorage` for convenience:
 

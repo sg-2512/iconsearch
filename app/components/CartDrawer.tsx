@@ -267,6 +267,7 @@ export default function CartDrawer() {
 
       trackExport({
         format: 'zip',
+        method: 'download',
         iconCount: formattedItems.length,
         libraries: [...new Set(formattedItems.map(item => item.icon.library))].join(','),
         iconNames: formattedItems.map(item => item.icon.name).join(','),

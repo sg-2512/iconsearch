@@ -16,15 +16,15 @@ The ZIP is written to `dist/iconsearch-chrome-<version>.zip`. Upload that ZIP in
 - Name: IconSearch - Free SVG Icons
 - Category: Developer Tools or Productivity
 - Single purpose: Search IconSearch and copy, drag, pin, download, or open SVG icons.
-- Privacy policy: https://iconsearch.info/privacy-policy
-- Support URL: https://iconsearch.info/contact
-- Extension page: https://iconsearch.info/chrome-extension
+- Privacy policy: https://www.iconsearch.info/privacy-policy
+- Support URL: https://www.iconsearch.info/contact
+- Extension page: https://www.iconsearch.info/chrome-extension
 
 ## Reviewer Notes
 
 - The extension uses browser device sign-in and stores a revocable app token in `chrome.storage.local`.
 - No passwords are collected by the extension.
-- Online icon search calls `https://iconsearch.info/api/extension/icon-search`.
+- Online icon search calls `https://www.iconsearch.info/api/extension/icon-search`.
 - Clipboard access is used only after the user copies or drags an icon.
 - Downloads are used only when the user clicks the SVG download action.
 - Include a test account or approval flow instructions in the private reviewer notes.

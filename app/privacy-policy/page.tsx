@@ -18,7 +18,7 @@ export default function PrivacyPolicyPage() {
           Privacy Policy
         </h1>
         <p style={{ color: 'var(--text-muted)', fontFamily: 'JetBrains Mono, monospace', fontSize: '13px' }}>
-          Last updated: July 24, 2026
+          Last updated: December 11, 2026
         </p>
       </section>
 
@@ -26,15 +26,15 @@ export default function PrivacyPolicyPage() {
         {[
           {
             title: '1. Introduction',
-            content: 'Welcome to IconSearch ("we", "our", or "us"). IconSearch is an open-source icon discovery engine and developer productivity platform. This Privacy Policy explains how we collect, use, store, and protect information when you visit iconsearch.info or connect using any of our 18 developer extensions and plugins. By using the Platform, you agree to the practices described in this policy.'
+            content: 'Welcome to IconSearch ("we", "our", or "us"). IconSearch is an open-source icon discovery engine and developer productivity platform. This Privacy Policy explains how we collect, use, store, and protect information when you visit iconsearch.info or connect using our developer integrations. By using the Platform, you agree to the practices described in this policy.'
           },
           {
             title: '2. Information We Collect',
-            content: 'We adhere to strict data minimization principles. The types of data we collect include:\n\n• Account Data: When you sign up or log in via Supabase Authentication (Email/Password or Google OAuth), we store your email address, unique user ID, avatar URL, and authentication timestamps.\n\n• Account & Integration Entitlements: When you connect developer extensions or claim access, we store your user ID, product key (e.g. vscode-extension, figma-plugin), active status, and timestamp.\n\n• Device Authorization Data (RFC 8628): When you approve an extension or plugin connection, we generate an 8-character user code and store ONLY a cryptographic SHA-256 hash of the session token combined with a server-side pepper (DEVICE_TOKEN_PEPPER). We never store raw session tokens on our servers.\n\n• Cloud Sync Data: If you choose to save custom icon packs or style presets to your account, we store your custom pack names, icon lists, and styling parameters (size, stroke weight, color) in our Supabase database.\n\n• Rate Limiting & Security Logs: To prevent abuse, API flooding, and automated scraping, we temporarily retain client IP addresses in sliding-window memory caches (120 requests/min rate limit).\n\n• Usage Analytics: We use Google Analytics 4 to collect aggregated, anonymized metrics (pageviews, session durations, broad geographical country/city data) to optimize platform performance. All IP addresses are anonymized.'
+            content: "Supabase stores account information such as your email address, user ID, and authentication timestamps. When you connect an integration, we store its product, session status, and timestamps. Pairing codes and credentials are stored as hashes. We use a hash of the client IP for rate limiting when it is available from our hosting provider. On public pages, Google Analytics and Vercel Web Analytics measure page paths and aggregate activity such as search result counts and export formats."
           },
           {
             title: '3. Authentication & Security Architecture',
-            content: 'Authentication is managed securely through Supabase Auth. Device Authorization for IDE extensions, browser extensions, and design tools follows the RFC 8628 protocol. Session tokens issued to extensions can be individually revoked by users at any time via /api/device/revoke or by signing out. Database access is protected with strict Row Level Security (RLS) policies ensuring users can only access and modify their own packs, presets, and entitlements.'
+            content: "Integration pairing uses separate browser approval and private polling codes. You can disconnect an active device in Account > Connected devices. Agent API keys can be revoked in Account > API keys. You can remove the Canva connection in Canva."
           },
           {
             title: '4. Cookies & Local Browser Storage',
@@ -42,19 +42,19 @@ export default function PrivacyPolicyPage() {
           },
           {
             title: '5. Google AdSense & Advertising',
-            content: 'IconSearch partners with Google AdSense to display contextual advertisements across the platform to help fund server bandwidth and maintenance of our free open-source database. Google AdSense may use cookies, web beacons, and unique advertising identifiers to serve ads based on prior visits to our website or other sites on the internet. Users may opt out of personalized advertising by visiting Google Ad Settings (adssettings.google.com) or the Network Advertising Initiative (optout.networkadvertising.org).'
+            content: 'IconSearch partners with Google AdSense to display contextual advertisements on public pages to help fund server bandwidth and maintenance of our free open-source database. Google AdSense may use cookies, web beacons, and unique advertising identifiers to serve ads based on prior visits to our website or other sites on the internet. Users may opt out of personalized advertising by visiting Google Ad Settings (adssettings.google.com) or the Network Advertising Initiative (optout.networkadvertising.org).'
           },
           {
             title: '6. How We Use Your Information',
-            content: 'Collected data is used strictly for:\n\n• Providing fast in-memory icon search and SVG customizer services.\n• Authenticating accounts and synchronizing icon packs and presets across devices.\n• Fulfilling free developer entitlements for official integrations.\n• Protecting the Platform from malicious DDoS traffic, automated scraping, and bot attacks.\n• Understanding aggregated site performance and popular icon search terms.'
+            content: "We use account and security data to sign users in, connect integrations, and protect the service from abuse. We use aggregate activity to improve search and exports. When a Shopify store displays this integration, the visitor’s browser sends requests for the merchant’s selected icon IDs to IconSearch. Sites using IconSearch Tailwind masks request the referenced icons from IconSearch or the configured icon provider. These requests share ordinary network information, including the visitor’s IP address, with the service receiving the request."
           },
           {
             title: '7. Data Sharing and Third Parties',
-            content: 'We do not sell, rent, or trade your personal information. We share minimal necessary data only with trusted infrastructure providers:\n\n• Supabase Inc.: Database storage and authentication.\n• Google Analytics & Google AdSense: Aggregated traffic measurement and contextual ad serving.\n• Cloudflare / Vercel: Edge routing, caching, and DDoS mitigation.'
+            content: "Supabase provides database storage and authentication. Google Analytics, Google AdSense, and Vercel Web Analytics process traffic measurement or advertising on public pages. Cloudflare and Vercel provide edge routing, caching, and abuse protection. Some integrations can request icon previews from upstream CDNs. Pairing, sign-in, OAuth consent, and account pages exclude website analytics and ads."
           },
           {
             title: '8. Data Retention and Deletion Rights',
-            content: 'We retain account and sync data for as long as your account remains active. You have the full right to:\n\n• Request a complete export of your account data.\n• Revoke authorized device sessions at any time via /api/device/revoke.\n• Request permanent account and data deletion by emailing iconsearchinfo@gmail.com. Account deletion will be processed within 14 business days.'
+            content: "We retain account records while your account is active. Our retention schedule removes historical search and export logs older than 30 days and old rate-limit records. To request an account data export or deletion, email iconsearchinfo@gmail.com."
           },
           {
             title: '9. GDPR & CCPA/CPRA Privacy Rights',

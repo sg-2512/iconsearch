@@ -5,8 +5,8 @@ const { assertConnected } = require("./auth.cjs");
 
 const DEFAULT_PREFIX = "is-icon";
 const DEFAULT_SOURCE = "iconsearch";
-const DEFAULT_ICONIFY_BASE_URL = "https://iconsearch.info/api/svg";
-const DEFAULT_ICONSEARCH_BASE_URL = "https://iconsearch.info/api/svg";
+const DEFAULT_ICONIFY_BASE_URL = "https://api.iconify.design";
+const DEFAULT_ICONSEARCH_BASE_URL = "https://www.iconsearch.info/api/svg";
 const DEFAULT_ICONSEARCH_CACHE_VERSION = "v1";
 
 
@@ -154,7 +154,7 @@ function normalizeUtilityPrefix(prefix) {
 }
 
 function normalizeSource(source) {
-  return source === "iconsearch" ? "iconsearch" : DEFAULT_SOURCE;
+  return source === "iconify" ? "iconify" : DEFAULT_SOURCE;
 }
 
 function normalizeScale(scale) {

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "IconSearch - Free SVG Icons",
-  "version": "1.1.0",
-  "description": "Search and copy 355,702 free online SVG icons from 18 named libraries and 227 Iconify collections.",
+  "version": "1.1.1",
+  "description": "Search, copy, and download free SVG icons from 229 individual icon libraries.",
   "action": {
     "default_title": "IconSearch",
     "default_icon": {
@@ -31,10 +31,10 @@
     "storage"
   ],
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'self'; img-src 'self' https://iconsearch.info data: blob:; connect-src 'self' https://iconsearch.info;"
+    "extension_pages": "script-src 'self'; object-src 'self'; img-src 'self' https://www.iconsearch.info data: blob:; connect-src 'self' https://www.iconsearch.info;"
   },
   "host_permissions": [
-    "https://iconsearch.info/*"
+    "https://www.iconsearch.info/*"
   ]
 }
 

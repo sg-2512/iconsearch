@@ -1,19 +1,16 @@
 import { generateSitemaps } from '../../sitemap'
 import { SITE_URL } from '../../../lib/seo'
-import snapshot from '../../../data/icon-search.snapshot.json'
 
 export const dynamic = 'force-static'
 export const revalidate = 86400
 
 export async function GET() {
   const segments = await generateSitemaps()
-  const lastmod = snapshot.generatedAt || new Date().toISOString().split('T')[0]
 
   const sitemapsXml = segments
     .map(
       (s) => `  <sitemap>
     <loc>${SITE_URL}/sitemap/${s.id}.xml</loc>
-    <lastmod>${lastmod}</lastmod>
   </sitemap>`
     )
     .join('\n')

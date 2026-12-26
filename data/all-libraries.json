@@ -38,7 +38,7 @@
     "id": "tabler-icons",
     "slug": "tabler-icons",
     "name": "Tabler Icons",
-    "iconCount": 12524,
+    "iconCount": 6146,
     "license": "MIT"
   },
   {
@@ -52,7 +52,7 @@
     "id": "phosphor-icons",
     "slug": "phosphor-icons",
     "name": "Phosphor Icons",
-    "iconCount": 10731,
+    "iconCount": 1533,
     "license": "MIT"
   },
   {
@@ -66,7 +66,7 @@
     "id": "remix-icon",
     "slug": "remix-icon",
     "name": "Remix Icon",
-    "iconCount": 6473,
+    "iconCount": 3229,
     "license": "Apache 2.0"
   },
   {
@@ -94,7 +94,7 @@
     "id": "bootstrap-icons",
     "slug": "bootstrap-icons",
     "name": "Bootstrap Icons",
-    "iconCount": 4168,
+    "iconCount": 2078,
     "license": "MIT"
   },
   {
@@ -122,7 +122,7 @@
     "id": "lucide-icons",
     "slug": "lucide-icons",
     "name": "Lucide Icons",
-    "iconCount": 3947,
+    "iconCount": 1959,
     "license": "ISC"
   },
   {
@@ -234,7 +234,7 @@
     "id": "teenyicons",
     "slug": "teenyicons",
     "name": "Teenyicons",
-    "iconCount": 2400,
+    "iconCount": 1200,
     "license": "MIT"
   },
   {
@@ -374,7 +374,7 @@
     "id": "devicons",
     "slug": "devicons",
     "name": "Devicons",
-    "iconCount": 1623,
+    "iconCount": 578,
     "license": "MIT"
   },
   {
@@ -780,7 +780,7 @@
     "id": "radix-icons",
     "slug": "radix-icons",
     "name": "Radix Icons",
-    "iconCount": 663,
+    "iconCount": 318,
     "license": "MIT"
   },
   {
@@ -829,7 +829,7 @@
     "id": "elusive-icons",
     "slug": "elusive-icons",
     "name": "Elusive Icons",
-    "iconCount": 608,
+    "iconCount": 304,
     "license": "OFL-1.1"
   },
   {
@@ -878,14 +878,14 @@
     "id": "circum-icons",
     "slug": "circum-icons",
     "name": "Circum Icons",
-    "iconCount": 576,
+    "iconCount": 288,
     "license": "MPL-2.0"
   },
   {
     "id": "feather-icons",
     "slug": "feather-icons",
     "name": "Feather Icons",
-    "iconCount": 573,
+    "iconCount": 287,
     "license": "MIT"
   },
   {

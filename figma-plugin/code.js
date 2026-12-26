@@ -1,5 +1,6 @@
-const AUTH_API_URL = 'https://iconsearch.info/api';
-const EXTENSION_API_URL = 'https://iconsearch.info/api/extension/icon-search';
+const ICONSEARCH_ORIGIN = 'https://www.iconsearch.info';
+const AUTH_API_URL = `${ICONSEARCH_ORIGIN}/api`;
+const EXTENSION_API_URL = `${AUTH_API_URL}/extension/icon-search`;
 const SESSION_TOKEN_KEY = 'iconsearch.sessionToken';
 const ACCESS_CACHE_KEY = 'iconsearch.accessCache';
 const SVG_CACHE_LIMIT = 60;
@@ -77,10 +78,13 @@ async function beginSignIn() {
     if (!startResponse.ok) throw new Error(startPayload.error || 'Could not start sign-in.');
 
     const deviceCode = startPayload.deviceCode;
-    const verificationUrl = startPayload.verificationUriComplete;
+    const verificationUrl = normalizeAssetUrl(startPayload.verificationUriComplete);
     const expiresIn = Number(startPayload.expiresIn) || 600;
     const interval = Math.max(2, Number(startPayload.interval) || 3);
-    if (!deviceCode || !verificationUrl) throw new Error('The sign-in response was incomplete.');
+    if (!deviceCode || !verificationUrl.startsWith(`${ICONSEARCH_ORIGIN}/connect?`)) {
+      throw new Error('The sign-in response was incomplete.');
+    }
+    if (attempt !== authAttempt) return;
 
     post({ type: 'auth-url', url: verificationUrl });
     post({ type: 'auth-pending', message: 'Approve the connection in your browser. This panel will update automatically.' });
@@ -96,6 +100,7 @@ async function beginSignIn() {
         body: JSON.stringify({ deviceCode })
       });
       const statusPayload = await statusResponse.json();
+      if (attempt !== authAttempt) return;
 
       if (statusPayload.status === 'pending') continue;
       if (statusPayload.status === 'authorized') {
@@ -251,26 +256,22 @@ function insertIconNode({ svg, name, size, color, x, y, notify = true, scrollInt
   return node;
 }
 
+function normalizeAssetUrl(url) {
+  let value = String(url || '').trim();
+  if (value.startsWith('//')) value = `https:${value}`;
+  if (value.startsWith('/')) return `${ICONSEARCH_ORIGIN}${value}`;
+  return value.replace(/^https?:\/\/iconsearch\.info(?=\/|$)/i, ICONSEARCH_ORIGIN);
+}
+
 async function fetchSvgMarkup(url) {
-  let normalizedUrl = String(url || '').trim();
-  if (!normalizedUrl) throw new Error('No SVG source URL was provided.');
-  if (normalizedUrl.startsWith('/')) {
-    normalizedUrl = `https://iconsearch.info${normalizedUrl}`;
+  const normalizedUrl = normalizeAssetUrl(url);
+  if (!/^https:\/\/(?:www\.iconsearch\.info|api\.iconify\.design|cdn\.jsdelivr\.net)\//i.test(normalizedUrl)) {
+    throw new Error('No supported SVG source URL was provided.');
   }
   if (svgMarkupCache.has(normalizedUrl)) return svgMarkupCache.get(normalizedUrl);
 
-  const token = await figma.clientStorage.getAsync(SESSION_TOKEN_KEY);
-  const headers = {
-    accept: 'image/svg+xml,text/plain,*/*',
-    'x-iconsearch-product': PRODUCT,
-  };
-  if (token) {
-    headers.authorization = `Bearer ${token}`;
-  }
-
-  const request = fetch(normalizedUrl, { headers })
+  const request = fetch(normalizedUrl, { headers: { accept: 'image/svg+xml,text/plain,*/*' } })
     .then(async response => {
-      if (response.status === 401) throw new Error('Sign in to IconSearch to insert icons.');
       if (!response.ok) throw new Error('Failed to fetch SVG.');
       const text = await response.text();
       if (!text.includes('<svg')) throw new Error('The source did not return SVG markup.');
@@ -284,8 +285,6 @@ async function fetchSvgMarkup(url) {
   svgMarkupCache.set(normalizedUrl, request);
   trimMap(svgMarkupCache, SVG_CACHE_LIMIT);
   return request;
-}
-
 }
 
 async function insertIconFromUrl(metadata, x, y) {

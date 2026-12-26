@@ -1,4 +1,4 @@
-# IconSearch for WordPress
+# IconSearch Studio – Inline SVG Icons
 
 Search, customize, copy, drag, and insert inline SVG icons from a focused Gutenberg sidebar.
 
@@ -20,20 +20,20 @@ Search, customize, copy, drag, and insert inline SVG icons from a focused Gutenb
 1. Copy the `wordpress-plugin` folder to:
 
    ```text
-   wp-content/plugins/iconsearch
+   wp-content/plugins/iconsearch-studio-inline-svg-icons
    ```
 
-2. Rename the copied folder to `iconsearch` if needed.
-3. Activate **IconSearch** under **Plugins > Installed Plugins**.
+2. Rename the copied folder to `iconsearch-studio-inline-svg-icons` if needed.
+3. Activate **IconSearch Studio – Inline SVG Icons** under **Plugins > Installed Plugins**.
 4. Open a post or page in the block editor.
-5. Open the IconSearch sidebar from the editor toolbar.
+5. Open the **IconSearch Studio** sidebar from the editor toolbar.
 
 ### Option B: WordPress Playground
 
-1. Build `IconSearch.zip` using the packaging command in `PUBLISHING.md`.
+1. Build `iconsearch-studio-inline-svg-icons.zip` using the packaging command in `PUBLISHING.md`.
 2. Open [WordPress Playground](https://playground.wordpress.net/).
 3. Open **Plugins > Add New Plugin > Upload Plugin**.
-4. Upload `IconSearch.zip`, activate it, and open a post in the block editor.
+4. Upload `iconsearch-studio-inline-svg-icons.zip`, activate it, and open a post in the block editor.
 
 ## Account test
 
@@ -88,7 +88,7 @@ Run the official WordPress Plugin Check before submission.
 
 ## External service
 
-The plugin depends on the IconSearch service at `https://iconsearch.info`. When a connected editor signs in or searches, the service receives the device sign-in request, account session token, search text, selected filters, and requested icon identifiers. No site visitor data or published post content is sent.
+The plugin depends on the IconSearch service at `https://www.iconsearch.info`. When a connected editor signs in or searches, the service receives the device sign-in request, account session token, search text, selected filters, and requested icon identifiers. No site visitor data or published post content is sent.
 
 - [IconSearch Terms](https://iconsearch.info/terms)
 - [IconSearch Privacy Policy](https://iconsearch.info/privacy-policy)
@@ -98,7 +98,7 @@ The plugin depends on the IconSearch service at `https://iconsearch.info`. When 
 The release zip must contain one root folder:
 
 ```text
-iconsearch/
+iconsearch-studio-inline-svg-icons/
   assets/
     editor.css
     editor.js

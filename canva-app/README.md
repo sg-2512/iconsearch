@@ -22,7 +22,7 @@ http://localhost:8080/app.js
 
 In Canva Developer Portal, set **App source > Development URL** to that URL and use **Preview**.
 
-The app automatically loads additional pages as the user scrolls. A visible **Load more icons** button is also available as an accessible fallback.
+Choose **Load more icons** to show the next page of results. Selecting an icon shows its license and add action below its row. Account access and management appear in the footer.
 
 ## Production Upload
 
@@ -35,6 +35,19 @@ npm run build
 Upload `dist/app.js` to **Code upload > App source > JavaScript file** and upload
 `translations.json` to the version's **Translations file** input. Remove the
 Development URL before submitting the version for review.
+
+In **App listing details**, replace the old featured image with
+`public/canva-featured-banner.png` from the repository root. Use this as the
+single editorial featured image. It shows a design made with catalog icons and
+contains no text. Regenerate it with `node scripts/generate-canva-banner.js` from
+the repository root.
+
+In **App listing details → Media**, replace the app icon with
+`public/canva-app-icon.png`, the 512 × 512 text-free IconSearch icon.
+
+In Canva Preview, check search, filters, pagination, and icon insertion in both
+light and dark mode. Verify that the search controls scroll with the results
+and that the footer shows free or Founder access for the connected account.
 
 ## Features
 

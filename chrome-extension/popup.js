@@ -1,4 +1,4 @@
-const API_BASE = 'https://iconsearch.info'
+const API_BASE = 'https://www.iconsearch.info'
 const SEARCH_API_URL = `${API_BASE}/api/extension/icon-search`
 const AUTH_API_URL = `${API_BASE}/api`
 const PRODUCT = 'chrome'
@@ -87,7 +87,7 @@ const state = {
   loading: false,
   requestId: 0,
   recent: [],
-  iconifySets: [],
+  sourceSets: [],
   selectedIcon: null,
   observer: null,
   pageCache: new Map(),
@@ -265,31 +265,33 @@ function bindEvents() {
   }, { passive: true })
 }
 
+const legacyLibraryIds = {
+  'lucide-icons': 'lucide',
+  'tabler-icons': 'tabler',
+  'phosphor-icons': 'ph',
+  'remix-icon': 'ri',
+  'feather-icons': 'feather',
+  'bootstrap-icons': 'bi',
+  'ionicons': 'ion',
+  'octicons': 'octicon',
+  'ant-design-icons': 'ant-design',
+  'devicons': 'devicon',
+  'circum-icons': 'circum',
+  'elusive-icons': 'el',
+}
+
 function renderLibraryOptions() {
   const selected = elements.librarySelect.value || state.library
-  const allLabel = 'All libraries'
-  const iconifyLabel = 'Iconify collections'
-  const namedOptions = namedLibraries
-    .map(([value, label]) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`)
-    .join('')
-  const iconifyOptions = state.iconifySets
-    .map((set) => `<option value="iconify:${escapeHtml(set)}">${escapeHtml(formatIconifySet(set))}</option>`)
+  const libraries = state.sourceSets.length
+    ? state.sourceSets
+    : namedLibraries.map(([id, name]) => ({ id: legacyLibraryIds[id] || id, name }))
+  const sorted = [...libraries].sort((a, b) => a.name.localeCompare(b.name))
+
+  elements.librarySelect.innerHTML = '<option value="all">All libraries</option>' + sorted
+    .map(({ id, name }) => `<option value="${escapeAttribute(id)}">${escapeHtml(name)}</option>`)
     .join('')
 
-  elements.librarySelect.innerHTML = `
-    <option value="all">${escapeHtml(allLabel)}</option>
-    <optgroup label="Named libraries">
-      ${namedOptions}
-    </optgroup>
-    <optgroup label="${escapeAttribute(iconifyLabel)}">
-      <option value="iconify">All Iconify collections</option>
-      ${iconifyOptions}
-    </optgroup>
-  `
-
-  const nextValue = Array.from(elements.librarySelect.options).some((option) => option.value === selected)
-    ? selected
-    : 'all'
+  const nextValue = sorted.some(({ id }) => id === selected) ? selected : 'all'
   elements.librarySelect.value = nextValue
   state.library = nextValue
 }
@@ -300,25 +302,25 @@ async function loadCatalog() {
   try {
     const url = new URL(SEARCH_API_URL)
     url.searchParams.set('limit', '1')
-    url.searchParams.set('page', '1')
-    url.searchParams.set('sort', 'popular')
     url.searchParams.set('legalOnly', '0')
 
-    const response = await fetch(url.toString(), {
-      headers: authHeaders(),
-    })
-    const payload = await response.json()
+    const response = await fetch(url.toString(), { headers: authHeaders() })
     if (!response.ok) return
-
-    const sets = Array.isArray(payload.facets?.iconifySets)
-      ? payload.facets.iconifySets.filter((set) => typeof set === 'string')
-      : []
-    if (sets.length > 0) {
-      state.iconifySets = sets
+    const payload = await response.json()
+    if (!Array.isArray(payload.facets?.sourceSets)) return
+    const sets = new Map()
+    for (const set of payload.facets.sourceSets) {
+      if (typeof set?.id === 'string' && /^[a-z0-9][a-z0-9-]*$/.test(set.id) &&
+          set.id !== 'all' && typeof set.name === 'string' && set.name.trim()) {
+        sets.set(set.id, { id: set.id, name: set.name.trim() })
+      }
+    }
+    if (sets.size) {
+      state.sourceSets = [...sets.values()]
       renderLibraryOptions()
     }
   } catch {
-    renderLibraryOptions()
+    // Keep the bundled library options available when the live catalog is unavailable.
   }
 }
 
@@ -353,8 +355,10 @@ async function beginSignIn() {
     if (!startResponse.ok) throw new Error(startPayload.error || 'Could not start sign-in.')
 
     const deviceCode = startPayload.deviceCode
-    const verificationUrl = startPayload.verificationUriComplete
-    if (!deviceCode || !verificationUrl) throw new Error('The sign-in response was incomplete.')
+    const verificationUrl = normalizeServiceUrl(startPayload.verificationUriComplete)
+    if (!deviceCode || !verificationUrl.startsWith(`${API_BASE}/connect?`)) {
+      throw new Error('The sign-in response was incomplete.')
+    }
 
     const pendingAuth = {
       deviceCode,
@@ -515,7 +519,7 @@ function buildSearchUrl(snapshot, page) {
   url.searchParams.set('page', String(page))
   url.searchParams.set('sort', 'relevance')
   url.searchParams.set('legalOnly', snapshot.legalOnly ? '1' : '0')
-  applyLibraryParams(url, snapshot.library)
+  if (snapshot.library !== 'all') url.searchParams.set('sourceSet', snapshot.library)
   if (snapshot.style !== 'all') url.searchParams.set('style', snapshot.style)
   return url
 }
@@ -532,9 +536,6 @@ async function fetchSearchPage(snapshot, page) {
     icons,
     total: Number(payload.total) || icons.length,
     totalPages: Number(payload.totalPages) || Math.ceil((Number(payload.total) || icons.length) / PAGE_SIZE),
-    iconifySets: Array.isArray(payload.facets?.iconifySets)
-      ? payload.facets.iconifySets.filter((set) => typeof set === 'string')
-      : [],
   }
 }
 
@@ -629,11 +630,6 @@ async function search({ page, append }) {
     state.total = payload.total
     state.totalPages = payload.totalPages
     state.icons = append ? state.icons.concat(icons) : icons
-
-    if (payload.iconifySets.length > state.iconifySets.length) {
-      state.iconifySets = payload.iconifySets
-      renderLibraryOptions()
-    }
 
     renderResults(append ? icons : state.icons, append)
     shouldRefill = icons.length > 0
@@ -992,10 +988,11 @@ async function downloadIcon(icon) {
 }
 
 async function fetchSvg(icon) {
-  const url = icon.svgUrl.startsWith('/') ? `${API_BASE}${icon.svgUrl}` : icon.svgUrl
+  const url = normalizeServiceUrl(icon.svgUrl)
+  if (!url) throw new Error('The icon has no supported SVG source.')
   const headers = authHeaders()
   headers.accept = 'image/svg+xml,text/plain,*/*'
-  const response = await fetch(url, { headers })
+  const response = await fetch(url, { headers, redirect: 'error' })
   if (response.status === 401) {
     throw new Error('Please sign in to download or copy SVG icons.')
   }
@@ -1465,20 +1462,6 @@ async function rememberIcon(icon) {
   await chrome.storage.local.set({ [RECENT_KEY]: state.recent })
 }
 
-function applyLibraryParams(url, value) {
-  if (value === 'all') return
-  if (value === 'iconify') {
-    url.searchParams.set('lib', 'iconify')
-    return
-  }
-  if (value.startsWith('iconify:')) {
-    url.searchParams.set('lib', 'iconify')
-    url.searchParams.set('iconifySet', value.slice('iconify:'.length))
-    return
-  }
-  url.searchParams.set('lib', value)
-}
-
 function authHeaders() {
   return {
     accept: 'application/json',
@@ -1512,46 +1495,31 @@ function normalizeIcon(value) {
   }
 }
 
+function normalizeServiceUrl(value) {
+  if (typeof value !== 'string' || !value.trim()) return ''
+  try {
+    const url = new URL(value, API_BASE)
+    if (url.origin === 'https://iconsearch.info') url.hostname = 'www.iconsearch.info'
+    return url.origin === API_BASE && !url.username && !url.password ? url.href : ''
+  } catch {
+    return ''
+  }
+}
+
 function normalizeSvgUrl(url, library, name) {
-  if (url && url.startsWith('//')) return `https:${url}`
-  const dashedName = name.replace(/_/g, '-')
+  const dashedName = name.replace(/_/g, '-').replace(/\.svg$/i, '')
+  const encodedName = encodeURIComponent(dashedName)
 
-  if (library === 'patternfly-icons') {
-    return `${API_BASE}/api/icon-preview/patternfly-icons/${dashedName}?v=named-library-preview-v3`
+  if (library === 'patternfly-icons' || library === 'untitled-ui-icons') {
+    return `${API_BASE}/api/icon-preview/${library}/${encodedName}?v=named-library-preview-v4`
   }
 
-  if (library === 'untitled-ui-icons') {
-    return `${API_BASE}/api/icon-preview/untitled-ui-icons/${dashedName}?v=named-library-preview-v4`
-  }
+  const safeUrl = normalizeServiceUrl(url)
+  if (safeUrl) return safeUrl
 
-  if (url && /^https?:\/\//.test(url)) return url
-
-  const prefixes = {
-    'lucide-icons': 'lucide',
-    'heroicons': 'heroicons',
-    'tabler-icons': 'tabler',
-    'untitled-ui-icons': 'untitled-ui-icons',
-    'phosphor-icons': 'ph',
-    'remix-icon': 'ri',
-    'feather-icons': 'feather',
-    'bootstrap-icons': 'bi',
-    'radix-icons': 'radix-icons',
-    iconoir: 'iconoir',
-    ionicons: 'ion',
-    octicons: 'octicon',
-    'ant-design-icons': 'ant-design',
-    devicons: 'devicon',
-    teenyicons: 'teenyicons',
-    'circum-icons': 'circum',
-    'elusive-icons': 'el',
-  }
-
-  if (library.startsWith('iconify-')) {
-    return `https://api.iconify.design/${library.replace(/^iconify-/, '')}/${dashedName}.svg`
-  }
-
-  const prefix = prefixes[library]
-  return prefix ? `https://api.iconify.design/${prefix}/${dashedName}.svg` : ''
+  // Earlier releases saved third-party SVG links. Resolve them through IconSearch.
+  const setId = legacyLibraryIds[library] || library.replace(/^iconify-/, '')
+  return `${API_BASE}/api/svg/${encodeURIComponent(setId)}/${encodedName}`
 }
 
 function toIconifyName(library, name) {

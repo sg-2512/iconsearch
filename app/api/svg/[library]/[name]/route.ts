@@ -3,6 +3,8 @@ import { tmpdir } from 'os'
 import path from 'path'
 import { NextResponse } from 'next/server'
 import { publicOptions, publicJson } from '@/lib/device-auth'
+import { getIconSourceSet } from '@/lib/icon-source-sets'
+import { addSvgAttribution, readBoundedSvg, validateSvg } from '@/lib/svg-validation'
 
 export const runtime = 'nodejs'
 
@@ -12,6 +14,8 @@ const SVG_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, content-type, x-iconsearch-product',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
+  'Content-Security-Policy': "default-src 'none'; sandbox",
+  'X-Content-Type-Options': 'nosniff',
 }
 
 // Keep the runtime cache outside the project tree so output tracing cannot
@@ -24,26 +28,6 @@ function isSafeSegment(value: string) {
 
 function normalizeName(name: string) {
   return name.replace(/\.svg$/i, '').replace(/_/g, '-').trim()
-}
-
-function sanitizeSvg(svg: string): string {
-  if (!/^<svg\b/i.test(svg.trim())) return ''
-
-  let clean = svg
-    .replace(/<\?[\s\S]*?\?>/g, '')
-    .replace(/<!doctype[\s\S]*?>/gi, '')
-    .replace(/<script\b[\s\S]*?<\/script\s*>/gi, '')
-    .replace(/<foreignObject\b[\s\S]*?<\/foreignObject\s*>/gi, '')
-    .replace(/<link\b[\s\S]*?>/gi, '')
-    .replace(/\s(on[a-z]+)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/\s(?:href|xlink:href)\s*=\s*(["'])\s*javascript:[\s\S]*?\1/gi, '')
-    .trim()
-
-  if (!/\sxmlns=/.test(clean)) {
-    clean = clean.replace(/^<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"')
-  }
-
-  return clean
 }
 
 function customizeSvg(svg: string, request: Request) {
@@ -201,9 +185,13 @@ const LIBRARY_ALIASES: Record<string, string[]> = {
   skill: ['skill-icons', 'skill'],
 }
 
+function libraryAliases(library: string) {
+  return Object.hasOwn(LIBRARY_ALIASES, library) ? LIBRARY_ALIASES[library] : []
+}
+
 function findLocalSvgFile(library: string, name: string): string {
   const normalizedLib = library.replace(/^iconify-/i, '').toLowerCase().replace(/_/g, '-')
-  const aliases = new Set([normalizedLib, ...(LIBRARY_ALIASES[normalizedLib] || [])])
+  const aliases = new Set([normalizedLib, ...libraryAliases(normalizedLib)])
   const nameVariants = Array.from(new Set([name, name.replace(/_/g, '-'), name.replace(/-/g, '_')]))
 
   if (aliases.has('patternfly-icons') || aliases.has('patternfly')) {
@@ -234,13 +222,6 @@ function findLocalSvgFile(library: string, name: string): string {
     }
   }
 
-  if (aliases.has('untitled-ui-icons') || aliases.has('untitled-ui') || aliases.has('untitledui')) {
-    for (const n of nameVariants) {
-      const candidate = path.join(process.cwd(), 'public', 'untitled-ui-icons', `${n}.svg`)
-      if (existsSync(candidate)) return candidate
-    }
-  }
-
   return ''
 }
 
@@ -267,10 +248,7 @@ function getUpstreamCandidateUrls(library: string, name: string): string[] {
   if (library.startsWith('iconify-')) {
     prefixSet.add(baseLib)
   }
-  const aliases = LIBRARY_ALIASES[normalizedLib] || LIBRARY_ALIASES[baseLib]
-  if (aliases) {
-    for (const a of aliases) prefixSet.add(a)
-  }
+  for (const alias of [...libraryAliases(normalizedLib), ...libraryAliases(baseLib)]) prefixSet.add(alias)
   prefixSet.add(normalizedLib)
   prefixSet.add(strippedLib)
   prefixSet.add(withIconsLib)
@@ -341,11 +319,11 @@ async function fetchAndCacheUpstream(library: string, name: string): Promise<str
     try {
       const response = await fetch(url, {
         headers: { 'User-Agent': 'IconSearch-Server/1.0' },
+        redirect: 'error',
         signal: AbortSignal.timeout(5000),
       })
       if (!response.ok) continue
-      const text = await response.text()
-      const cleanSvg = sanitizeSvg(text)
+      const cleanSvg = validateSvg(await readBoundedSvg(response))
       if (!cleanSvg) continue
 
       try {
@@ -385,25 +363,32 @@ export async function GET(
     return publicJson({ error: 'Invalid icon path parameters.' }, { status: 400 })
   }
 
+  const sourceSet = getIconSourceSet(library) ?? libraryAliases(library).map(getIconSourceSet).find(Boolean)
+  if (!sourceSet?.exportAllowed) {
+    return publicJson({ error: 'This collection does not provide raw SVG exports.' }, { status: 403 })
+  }
+
+  const attribution = [sourceSet.name, sourceSet.authorName, sourceSet.license, sourceSet.licenseUrl].filter(Boolean).join(' · ')
+  const result = (svg: string) => new NextResponse(addSvgAttribution(customizeSvg(svg, request), attribution), { headers: SVG_HEADERS })
 
   // 3. Resolve from local package / public directory
   const localFile = findLocalSvgFile(library, name)
   if (localFile) {
-    const rawContent = readFileSync(localFile, 'utf8')
-    return new NextResponse(customizeSvg(sanitizeSvg(rawContent), request), { status: 200, headers: SVG_HEADERS })
+    const content = validateSvg(readFileSync(localFile, 'utf8'))
+    if (content) return result(content)
   }
 
   // 4. Resolve from server disk cache
   const cachePath = path.join(CACHE_DIR, library, `${name}.svg`)
   if (existsSync(cachePath)) {
-    const cachedContent = readFileSync(cachePath, 'utf8')
-    return new NextResponse(customizeSvg(cachedContent, request), { status: 200, headers: SVG_HEADERS })
+    const cachedContent = validateSvg(readFileSync(cachePath, 'utf8'))
+    if (cachedContent) return result(cachedContent)
   }
 
   // 5. Upstream server-side fetch & cache
   const fetchedContent = await fetchAndCacheUpstream(library, name)
   if (fetchedContent) {
-    return new NextResponse(customizeSvg(fetchedContent, request), { status: 200, headers: SVG_HEADERS })
+    return result(fetchedContent)
   }
 
   return publicJson({ error: 'Icon SVG not found.' }, { status: 404 })

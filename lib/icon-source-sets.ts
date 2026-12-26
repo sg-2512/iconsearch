@@ -43,7 +43,7 @@ export const ICON_SOURCE_SET_OPTIONS = ICON_SOURCE_SETS.map(({ id, name }) => ({
 export function getIconSourceSetId(library: string) {
   const normalized = library.trim().toLowerCase()
   if (normalized.startsWith('iconify-')) return normalized.slice('iconify-'.length)
-  return directLibrarySourceSets[normalized] || normalized
+  return Object.hasOwn(directLibrarySourceSets, normalized) ? directLibrarySourceSets[normalized] : normalized
 }
 
 export function getIconSourceSet(library: string) {
@@ -76,7 +76,7 @@ export function enrichExtensionIcon(icon: Record<string, unknown>, baseUrl?: str
     /iconify/i.test(`${npmPackage} ${reactImport} ${reactUsage}`)
   const publicSvgPath =
     name && sourceSet.id
-      ? `/api/svg/${encodeURIComponent(sourceSet.id)}/${encodeURIComponent(name.replace(/\.svg$/i, ''))}`
+      ? `/api/${sourceSet.exportAllowed ? 'svg' : 'icon-preview'}/${encodeURIComponent(sourceSet.id)}/${encodeURIComponent(name.replace(/\.svg$/i, ''))}`
       : ''
   const publicSvgUrl = publicSvgPath && baseUrl ? new URL(publicSvgPath, baseUrl).toString() : publicSvgPath
   const internalId = typeof icon.id === 'string' ? icon.id : `${library}:${name}`
@@ -97,9 +97,9 @@ export function enrichExtensionIcon(icon: Record<string, unknown>, baseUrl?: str
     commercialUseAllowed: sourceSet.commercialUseAllowed,
     exportAllowed: sourceSet.exportAllowed,
     legalSafe: sourceSet.commercialUseAllowed && sourceSet.exportAllowed,
-    npmPackage: usesCatalogRuntime ? undefined : icon.npmPackage,
-    reactImport: usesCatalogRuntime ? undefined : icon.reactImport,
-    reactUsage: usesCatalogRuntime ? undefined : icon.reactUsage,
+    npmPackage: usesCatalogRuntime || !sourceSet.exportAllowed ? undefined : icon.npmPackage,
+    reactImport: usesCatalogRuntime || !sourceSet.exportAllowed ? undefined : icon.reactImport,
+    reactUsage: usesCatalogRuntime || !sourceSet.exportAllowed ? undefined : icon.reactUsage,
     svgUrl: publicSvgUrl || icon.svgUrl,
     previewUrls: publicSvgUrl ? [publicSvgUrl] : icon.previewUrls,
   }

@@ -62,7 +62,7 @@ import javax.swing.SwingConstants
 import javax.swing.SwingUtilities
 import javax.swing.Timer
 
-private const val API_BASE = "https://iconsearch.info"
+private const val API_BASE = "https://www.iconsearch.info"
 private const val PRODUCT = "jetbrains"
 private val LOG = Logger.getInstance("IconSearch")
 private val JSON = Json { ignoreUnknownKeys = true }
@@ -133,7 +133,7 @@ private class JcefIconSearchPanel(private val project: Project) : JBPanel<JcefIc
 
         val initialToken = token()
         val htmlContent = buildHtmlApp(jsQuery.inject("data"), initialToken)
-        browser.loadHTML(htmlContent, "https://iconsearch.info/")
+        browser.loadHTML(htmlContent, "https://www.iconsearch.info/")
     }
 
     private fun handleBridgeRequest(jsonStr: String) {
@@ -188,7 +188,7 @@ private class JcefIconSearchPanel(private val project: Project) : JBPanel<JcefIc
 private class NativeSwingIconSearchPanel(private val project: Project) : JBPanel<NativeSwingIconSearchPanel>(BorderLayout()) {
     private val cards = CardLayout()
     private val cardPanel = JPanel(cards)
-    private val client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build()
+    private val client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build()
 
     // Auth Screen Controls
     private val authStatusLabel = JLabel("Connect your IconSearch account to search & insert 355,000+ vector SVG icons.", SwingConstants.CENTER)
@@ -474,6 +474,10 @@ private class NativeSwingIconSearchPanel(private val project: Project) : JBPanel
     }
 
     private fun createSelectedSnippet(icon: IconSearchIcon, onReady: (String) -> Unit) {
+        if (!icon.exportAllowed) {
+            Messages.showInfoMessage(project, "This icon is available for preview only.", "IconSearch")
+            return
+        }
         val format = formatBox.selectedItem?.toString() ?: "React JSX"
         runPooled {
             val snippet = when (format) {
@@ -490,8 +494,13 @@ private class NativeSwingIconSearchPanel(private val project: Project) : JBPanel
 
     private fun fetchSvg(icon: IconSearchIcon): String {
         val request = HttpRequest.newBuilder(URI.create(icon.svgUrl)).GET().build()
-        val response = client.send(request, HttpResponse.BodyHandlers.ofString())
-        return if (response.statusCode() in 200..299) response.body() else ""
+        val response = client.send(request, HttpResponse.BodyHandlers.ofInputStream())
+        return response.body().use { stream ->
+            val contentType = response.headers().firstValue("Content-Type").orElse("")
+            if (response.statusCode() !in 200..299 || !contentType.startsWith("image/svg+xml")) return@use ""
+            val bytes = stream.readNBytes(512 * 1024 + 1)
+            if (bytes.size > 512 * 1024) "" else bytes.toString(Charsets.UTF_8).takeIf { it.startsWith("<svg") } ?: ""
+        }
     }
 
     private fun token(): String = PasswordSafe.instance.getPassword(CredentialAttributes("IconSearch JetBrains")) ?: ""
@@ -548,6 +557,7 @@ private data class IconSearchIcon(
     val license: String?,
     val legalSafe: Boolean,
     val svgUrl: String,
+    val exportAllowed: Boolean,
     val previewUrls: List<String>,
     val reactImport: String?,
     val reactUsage: String?
@@ -557,10 +567,12 @@ private fun parseIcon(value: kotlinx.serialization.json.JsonElement): IconSearch
     val item = value.jsonObject
     val name = item.string("name")
     val library = item.library
-    val svgUrl = item.string("svgUrl")
-    if (name.isBlank() || library.isBlank() || svgUrl.isBlank()) return null
-
-    val previewUrls = item.jsonArray("previewUrls").mapNotNull { it.jsonPrimitive.contentOrNull }.ifEmpty { listOf(svgUrl) }
+    val segmentPattern = Regex("[a-zA-Z0-9][a-zA-Z0-9._-]{0,119}")
+    if (!segmentPattern.matches(name) || !segmentPattern.matches(library)) return null
+    val exportAllowed = (item["exportAllowed"] as? JsonPrimitive)?.booleanOrNull != false
+    val route = if (exportAllowed) "svg" else "icon-preview"
+    val svgUrl = "$API_BASE/api/$route/$library/$name"
+    val previewUrls = listOf(svgUrl)
     return IconSearchIcon(
         id = item.string("id").ifBlank { "$library-$name" },
         name = name,
@@ -569,7 +581,8 @@ private fun parseIcon(value: kotlinx.serialization.json.JsonElement): IconSearch
         libraryName = item.string("libraryName").ifBlank { library },
         license = item.string("license").ifBlank { null },
         legalSafe = (item["legalSafe"] as? JsonPrimitive)?.booleanOrNull == true,
-        svgUrl = previewUrls.firstOrNull() ?: svgUrl,
+        svgUrl = svgUrl,
+        exportAllowed = exportAllowed,
         previewUrls = previewUrls,
         reactImport = item.string("reactImport").ifBlank { null },
         reactUsage = item.string("reactUsage").ifBlank { null }
@@ -663,7 +676,7 @@ private fun buildHtmlAppString(queryScript: String, initialToken: String): Strin
 <!-- AUTH SCREEN -->
 <div id="authScreen" class="auth-screen">
   <div class="auth-card">
-    <img src="https://iconsearch.info/iconsearch-logo-128.png" alt="IconSearch" class="auth-logo" />
+    <img src="https://www.iconsearch.info/iconsearch-logo-128.png" alt="IconSearch" class="auth-logo" />
     <h2 class="auth-title">IconSearch for JetBrains</h2>
     <p class="auth-subtitle">Search &amp; insert 355,000+ vector SVG icons directly into your React, Vue, Svelte, or HTML code.</p>
     
@@ -684,7 +697,7 @@ private fun buildHtmlAppString(queryScript: String, initialToken: String): Strin
 <div id="appShell" class="app-shell hidden">
   <div class="app-header">
     <div class="brand">
-      <img src="https://iconsearch.info/iconsearch-logo-128.png" alt="" />
+      <img src="https://www.iconsearch.info/iconsearch-logo-128.png" alt="" />
       <span>IconSearch</span>
     </div>
     <button id="signOutBtn" type="button" class="btn-secondary" style="width: auto; padding: 0 10px; margin: 0;">Sign out</button>
@@ -757,7 +770,7 @@ private fun buildHtmlAppString(queryScript: String, initialToken: String): Strin
 </div>
 
 <script>
-const API_BASE = "https://iconsearch.info";
+const API_BASE = "https://www.iconsearch.info";
 const PRODUCT = "jetbrains";
 let token = "$initialToken";
 let pendingCode = "";
@@ -857,9 +870,15 @@ async function startAuth() {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "Failed to start device auth.");
     
-    pendingCode = data.deviceCode;
-    const uri = data.verificationUriComplete || (API_BASE + "/connect?product=" + PRODUCT + "&code=" + data.deviceCode);
     const userCode = data.userCode || "";
+    if (!/^[\w-]{43}$/.test(data.deviceCode || "") || !/^icu_[\w-]{22}$/.test(userCode)) {
+      throw new Error("The sign-in service returned an invalid response.");
+    }
+    pendingCode = data.deviceCode;
+    const approval = new URL("/connect", API_BASE);
+    approval.searchParams.set("product", PRODUCT);
+    approval.searchParams.set("userCode", userCode);
+    const uri = approval.href;
 
     elements.authStatusBox.innerHTML = `
       <div style="margin-top:12px;padding:12px;background:#181825;border-radius:10px;border:1px solid #313244;">
@@ -903,8 +922,14 @@ async function startAuth() {
     clearInterval(pollTimer);
     pollTimer = setInterval(pollAuthStatus, 3000);
   } catch (err) {
-    elements.authStatusBox.innerHTML = '<p style="color:#f38ba8;font-size:11px;">' + err.message + '</p><button id="startAuthBtn" type="button" class="btn-primary" style="margin-top:10px;">Retry Connect</button>';
-    document.getElementById("startAuthBtn").onclick = startAuth;
+    const message = document.createElement("p");
+    message.textContent = err.message || "Could not connect.";
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.className = "btn-primary";
+    retry.textContent = "Retry Connect";
+    retry.onclick = startAuth;
+    elements.authStatusBox.replaceChildren(message, retry);
   }
 }
 
@@ -970,9 +995,11 @@ async function search() {
 }
 
 function normalizeIcon(item) {
-  if (!item || !item.name || !item.library || !item.svgUrl) return null;
-  const rawSvg = item.svgUrl;
-  const absoluteSvg = rawSvg.startsWith("/") ? API_BASE + rawSvg : rawSvg;
+  const segment = /^[a-z0-9][a-z0-9._-]{0,119}$/i;
+  if (!item || !segment.test(item.name) || !segment.test(item.library)) return null;
+  const exportAllowed = item.exportAllowed !== false;
+  const route = exportAllowed ? "svg" : "icon-preview";
+  const absoluteSvg = API_BASE + "/api/" + route + "/" + encodeURIComponent(item.library) + "/" + encodeURIComponent(item.name);
   return {
     id: item.id || (item.library + "-" + item.name),
     name: item.name,
@@ -980,6 +1007,7 @@ function normalizeIcon(item) {
     library: item.library,
     libraryName: item.libraryName || formatTitle(item.library),
     svgUrl: absoluteSvg,
+    exportAllowed,
     reactImport: item.reactImport,
     reactUsage: item.reactUsage
   };
@@ -1002,11 +1030,19 @@ function renderGrid() {
     const card = document.createElement("div");
     card.className = "icon-card" + (icon.id === selectedIcon.id ? " active" : "");
     
-    card.innerHTML = `
-      <div class="icon-thumb"><img src="` + icon.svgUrl + `" alt="" /></div>
-      <div class="icon-title">` + icon.displayName + `</div>
-      <div class="icon-lib">` + icon.libraryName + `</div>
-    `;
+    const thumb = document.createElement("div");
+    thumb.className = "icon-thumb";
+    const image = document.createElement("img");
+    image.src = icon.svgUrl;
+    image.alt = "";
+    thumb.appendChild(image);
+    const title = document.createElement("div");
+    title.className = "icon-title";
+    title.textContent = icon.displayName;
+    const library = document.createElement("div");
+    library.className = "icon-lib";
+    library.textContent = icon.libraryName;
+    card.append(thumb, title, library);
 
     card.onclick = () => {
       selectedIcon = icon;
@@ -1023,22 +1059,20 @@ function renderGrid() {
   updatePreview();
 }
 
-async function updatePreview() {
-  if (!selectedIcon) {
-    elements.previewBox.innerHTML = "";
-    return;
-  }
-  try {
-    const svgText = await fetchSvg(selectedIcon);
-    const styled = styleSvg(svgText, color);
-    elements.previewBox.innerHTML = styled;
-  } catch (e) {
-    elements.previewBox.innerHTML = '<img src="' + selectedIcon.svgUrl + '" alt="' + selectedIcon.name + '" />';
-  }
+function updatePreview() {
+  elements.previewBox.replaceChildren();
+  if (!selectedIcon) return;
+  const image = document.createElement("img");
+  const target = new URL(selectedIcon.svgUrl);
+  if (selectedIcon.exportAllowed) target.searchParams.set("color", color);
+  image.src = target.href;
+  image.alt = selectedIcon.name;
+  elements.previewBox.appendChild(image);
 }
 
 async function doInsert(isCopy) {
   if (!selectedIcon) return;
+  if (!selectedIcon.exportAllowed) { alert("This icon is available for preview only."); return; }
   const format = elements.formatSelect.value;
   let code = "";
 
@@ -1072,12 +1106,32 @@ async function doInsert(isCopy) {
   }
 }
 
-const svgCache = {};
+const svgCache = new Map();
 async function fetchSvg(icon) {
-  if (svgCache[icon.id]) return svgCache[icon.id];
-  const res = await fetch(icon.svgUrl);
-  const text = await res.text();
-  svgCache[icon.id] = text;
+  if (svgCache.has(icon.svgUrl)) return svgCache.get(icon.svgUrl);
+  const res = await fetch(icon.svgUrl, { redirect: "error" });
+  if (!res.ok || !res.headers.get("content-type")?.startsWith("image/svg+xml") || !res.body) {
+    throw new Error("Could not load icon SVG.");
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  let bytes = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytes += value.byteLength;
+      if (bytes > 512 * 1024) { await reader.cancel(); throw new Error("Icon SVG is too large."); }
+      text += decoder.decode(value, { stream: true });
+    }
+    text += decoder.decode();
+  } finally {
+    reader.releaseLock();
+  }
+  if (!text.startsWith("<svg")) throw new Error("Invalid SVG.");
+  if (svgCache.size >= 120) svgCache.delete(svgCache.keys().next().value);
+  svgCache.set(icon.svgUrl, text);
   return text;
 }
 

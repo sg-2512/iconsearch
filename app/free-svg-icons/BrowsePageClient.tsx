@@ -44,7 +44,7 @@ export default function BrowsePageClient({ libraries, totalIconCount }: Props) {
           Free SVG Icons <span style={{ color: 'var(--accent)' }}>for Web & UI Projects</span> ({currentYear})
         </h1>
         <p style={{ color: 'var(--text-muted)', fontSize: '16px', maxWidth: '780px', marginBottom: '24px', lineHeight: 1.7 }}>
-          Browse all {libraries.length} open-source icon libraries and explore over {totalIconCount.toLocaleString('en-US')} high-quality vector icons. Free for commercial and personal usage across React, Next.js, Vue, Svelte, and Tailwind CSS.
+          Browse all {libraries.length} open-source icon libraries and explore over {totalIconCount.toLocaleString('en-US')} high-quality vector icons, including 259,000+ permissive commercial-use icons (MIT, Apache 2.0, ISC, CC0). Permissions vary by collection — filter by license or review our <Link href="/licenses" style={{ color: 'var(--accent)', textDecoration: 'none' }}>License Guide</Link>.
         </p>
 
         {/* License Badges */}
@@ -74,7 +74,7 @@ export default function BrowsePageClient({ libraries, totalIconCount }: Props) {
           {[
             { label: 'Searchable Index', value: totalIconCount.toLocaleString('en-US') },
             { label: 'Icon Libraries', value: libraries.length.toString() },
-            { label: 'Commercial Safe', value: '100% Free' },
+            { label: 'Commercial Safe', value: '259,000+' },
           ].map((stat) => (
             <div
               key={stat.label}

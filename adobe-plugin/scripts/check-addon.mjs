@@ -39,11 +39,12 @@ assert(html.includes('src="index.js"'), "index.html must load index.js");
 assert(html.includes('type="module"'), "index.js should be loaded as a module");
 
 const js = readFileSync(join(src, "index.js"), "utf8");
-assert(js.includes("https://iconsearch.info"), "index.js must use the IconSearch API base");
+assert(js.includes("https://www.iconsearch.info"), "index.js must use the canonical IconSearch API base");
 assert(js.includes("https://express.adobe.com/static/add-on-sdk/sdk.js"), "index.js must import Adobe's hosted SDK");
 assert(js.includes("enableDragToDocument"), "index.js must enable Adobe drag-to-document");
 assert(js.includes("document.addImage"), "index.js must support click insertion with document.addImage");
-assert(!js.includes("localStorage"), "Adobe add-on should not persist tokens or user data locally");
+assert(!/\b(?:localStorage|sessionStorage)\.(?:setItem|getItem)\b/.test(js), "Adobe add-on should keep sessions in memory");
+assert(!js.includes("selectedPreview.innerHTML"), "Adobe preview must render SVG as an image");
 
 for (const file of requiredFiles) {
   const content = readFileSync(join(src, file), "utf8");

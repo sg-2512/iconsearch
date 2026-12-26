@@ -1,13 +1,14 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { normalizeHttpsUrl, isAllowedHost, isSafeHex, styleSvg, sanitizeSvg } from "./svg";
+import { ICONSEARCH_ORIGIN, getIconSvgUrl, isAllowedHost, isSafeHex, styleSvg, sanitizeSvg } from "./svg";
 import { subscribeToSelection, insertIconToCanvas, SelectionState } from "./webflow-api";
 
-const SEARCH_ENDPOINT = "https://iconsearch.info/api/extension/icon-search";
-const DEVICE_START_ENDPOINT = "https://iconsearch.info/api/device/start";
-const DEVICE_STATUS_ENDPOINT = "https://iconsearch.info/api/device/status";
-const AUTHORIZATION_ENDPOINT = "https://iconsearch.info/connect";
-const SEARCH_LIMIT = 60;
-const DEVICE_CODE_PATTERN = /^[A-Za-z0-9_-]{16,256}$/;
+const SEARCH_ENDPOINT = `${ICONSEARCH_ORIGIN}/api/extension/icon-search`;
+const DEVICE_START_ENDPOINT = `${ICONSEARCH_ORIGIN}/api/device/start`;
+const DEVICE_STATUS_ENDPOINT = `${ICONSEARCH_ORIGIN}/api/device/status`;
+const AUTHORIZATION_ENDPOINT = `${ICONSEARCH_ORIGIN}/connect`;
+const SEARCH_LIMIT = 24;
+const DEVICE_CODE_PATTERN = /^wfd_[A-Za-z0-9_-]{43}$/;
+const USER_CODE_PATTERN = /^wfu_[A-Za-z0-9_-]{22}$/;
 const SESSION_TOKEN_PATTERN = /^[A-Za-z0-9_-]{32,256}$/;
 
 export function isAllowedAuthUrl(uri: string | null): boolean {
@@ -15,9 +16,9 @@ export function isAllowedAuthUrl(uri: string | null): boolean {
   try {
     const parsed = new URL(uri.trim());
     const entries = Array.from(parsed.searchParams.entries());
-    const code = parsed.searchParams.get("code") || "";
+    const code = parsed.searchParams.get("userCode") || "";
     return (
-      parsed.origin === "https://iconsearch.info" &&
+      parsed.origin === ICONSEARCH_ORIGIN &&
       parsed.pathname === "/connect" &&
       parsed.hash === "" &&
       parsed.username === "" &&
@@ -25,23 +26,40 @@ export function isAllowedAuthUrl(uri: string | null): boolean {
       entries.length === 2 &&
       parsed.searchParams.getAll("product").length === 1 &&
       parsed.searchParams.get("product") === "webflow" &&
-      parsed.searchParams.getAll("code").length === 1 &&
-      DEVICE_CODE_PATTERN.test(code)
+      parsed.searchParams.getAll("userCode").length === 1 &&
+      USER_CODE_PATTERN.test(code)
     );
   } catch {
     return false;
   }
 }
 
-function createAuthorizationUrl(deviceCode: string): string {
-  if (!DEVICE_CODE_PATTERN.test(deviceCode)) {
-    throw new Error("The authorization server returned an invalid device code.");
-  }
-
+function createAuthorizationUrl(userCode: string): string {
   const url = new URL(AUTHORIZATION_ENDPOINT);
   url.searchParams.set("product", "webflow");
-  url.searchParams.set("code", deviceCode);
+  url.searchParams.set("userCode", userCode);
   return url.toString();
+}
+
+function IconPreview({ url }: { url: string }) {
+  const holder = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    if (!holder.current || visible) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setVisible(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: "48px" });
+    observer.observe(holder.current);
+    return () => observer.disconnect();
+  }, [visible]);
+
+  return <div ref={holder} className="icon-card-preview">
+    {visible && <img src={url} decoding="async" alt="" className="icon-img" />}
+  </div>;
 }
 
 type IconSearchIcon = {
@@ -52,30 +70,31 @@ type IconSearchIcon = {
   libraryName: string;
   license: string;
   svgUrl: string;
-  previewUrls: string[];
 };
 
+type SearchFilters = { query: string; library: string; style: string; legalOnly: boolean };
+type SourceSet = { id: string; name: string };
+
 const LIBRARIES = [
-  ["all", "All libraries (355k+)"],
-  ["lucide-icons", "Lucide Icons"],
+  ["lucide", "Lucide Icons"],
   ["heroicons", "Heroicons"],
-  ["tabler-icons", "Tabler Icons"],
-  ["phosphor-icons", "Phosphor Icons"],
-  ["remix-icon", "Remix Icon"],
-  ["feather-icons", "Feather Icons"],
-  ["bootstrap-icons", "Bootstrap Icons"],
-  ["ant-design-icons", "Ant Design Icons"],
+  ["tabler", "Tabler Icons"],
+  ["ph", "Phosphor Icons"],
+  ["ri", "Remix Icon"],
+  ["feather", "Feather Icons"],
+  ["bi", "Bootstrap Icons"],
+  ["ant-design", "Ant Design Icons"],
   ["radix-icons", "Radix Icons"],
   ["octicons", "Octicons (GitHub)"],
-  ["iconify-icons", "Material Design / Iconify"],
+  ["mdi", "Material Design Icons"],
   ["ionicons", "Ionicons"],
   ["iconoir", "Iconoir"],
-  ["devicons", "Devicons"],
-  ["circum-icons", "Circum Icons"],
-  ["elusive-icons", "Elusive Icons"],
+  ["devicon", "Devicons"],
+  ["circum", "Circum Icons"],
+  ["el", "Elusive Icons"],
   ["teenyicons", "Teenyicons"],
   ["untitled-ui-icons", "Untitled UI Icons"],
-] as const;
+].map(([id, name]) => ({ id, name }));
 
 const STYLES = [
   ["all", "All styles"],
@@ -109,13 +128,16 @@ export function App() {
   const [recentIcons, setRecentIcons] = useState<IconSearchIcon[]>([]);
   const [selectedIcon, setSelectedIcon] = useState<IconSearchIcon | null>(null);
   const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [sourceSets, setSourceSets] = useState<SourceSet[]>(LIBRARIES);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreFailed, setLoadMoreFailed] = useState(false);
 
-  const [userCode, setUserCode] = useState<string | null>(null);
   const [verificationUri, setVerificationUri] = useState<string | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [pairingMessage, setPairingMessage] = useState("Waiting for browser approval…");
   const [startingAuth, setStartingAuth] = useState(false);
 
   const [selection, setSelection] = useState<SelectionState>({
@@ -125,13 +147,21 @@ export function App() {
   });
   const [statusMessage, setStatusMessage] = useState<string>("");
   const [inserting, setInserting] = useState(false);
+  const [showCustomization, setShowCustomization] = useState(false);
 
   const pollTimerRef = useRef<number | null>(null);
   const authControllerRef = useRef<AbortController | null>(null);
   const searchControllerRef = useRef<AbortController | null>(null);
+  const activeSearchRef = useRef<SearchFilters | null>(null);
+  const hasMore = page > 0 && page < totalPages;
 
   // Subscribe to Webflow Designer selection events
   useEffect(() => {
+    if (typeof webflow !== "undefined" && typeof webflow.setExtensionSize === "function") {
+      void webflow.setExtensionSize({ width: 600, height: 520 }).catch(() => {
+        // The app can still be used when Designer keeps the existing panel size.
+      });
+    }
     const unsubscribe = subscribeToSelection((state) => {
       setSelection(state);
     });
@@ -149,10 +179,16 @@ export function App() {
 
   // Search requests only run after an explicit Search action.
   const fetchIcons = useCallback(async (isNewSearch = true) => {
-    if (!token) return;
+    if (!token || (!isNewSearch && (!hasMore || searchControllerRef.current))) return;
+    const filters = isNewSearch ? { query: query.trim(), library, style, legalOnly } : activeSearchRef.current;
+    if (!filters) return;
+    setLoadMoreFailed(false);
 
     if (isNewSearch) {
-      setPage(1);
+      activeSearchRef.current = filters;
+      setPage(0);
+      setTotalPages(0);
+      setTotal(0);
       setIcons([]);
       setSelectedIcon(null);
       setStatusMessage("");
@@ -167,13 +203,13 @@ export function App() {
 
     const currentPage = isNewSearch ? 1 : page + 1;
     const url = new URL(SEARCH_ENDPOINT);
-    if (query.trim()) url.searchParams.set("q", query.trim());
-    url.searchParams.set("lib", library);
-    url.searchParams.set("style", style);
-    url.searchParams.set("legalOnly", legalOnly ? "1" : "0");
+    if (filters.query) url.searchParams.set("q", filters.query);
+    if (filters.library !== "all") url.searchParams.set("sourceSet", filters.library);
+    url.searchParams.set("style", filters.style);
+    url.searchParams.set("legalOnly", filters.legalOnly ? "1" : "0");
     url.searchParams.set("page", String(currentPage));
     url.searchParams.set("limit", String(SEARCH_LIMIT));
-    url.searchParams.set("sort", query.trim() ? "relevance" : "popular");
+    url.searchParams.set("sort", filters.query ? "relevance" : "popular");
 
     try {
       const headers: Record<string, string> = {
@@ -184,8 +220,10 @@ export function App() {
 
       const res = await fetch(url.toString(), {
         headers,
+        redirect: "error",
         signal: controller.signal
       });
+      if (controller.signal.aborted) return;
 
       if (res.status === 401) {
         setToken(null);
@@ -194,7 +232,8 @@ export function App() {
       }
 
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json() as { icons?: unknown[]; total?: number };
+      const data = await res.json() as { icons?: unknown[]; total?: number; totalPages?: number; facets?: { sourceSets?: SourceSet[] } };
+      if (controller.signal.aborted) return;
       const rawList = Array.isArray(data.icons) ? data.icons : [];
 
       const parsedIcons: IconSearchIcon[] = [];
@@ -203,7 +242,7 @@ export function App() {
         const record = item as Record<string, unknown>;
         const name = String(record.name || "").trim();
         const lib = String(record.library || "").trim();
-        const svgUrl = normalizeHttpsUrl(record.svgUrl);
+        const svgUrl = getIconSvgUrl(lib, name, record.svgUrl);
         if (!name || !lib || !svgUrl) continue;
         parsedIcons.push({
           id: String(record.id || `${lib}-${name}`),
@@ -212,39 +251,44 @@ export function App() {
           library: lib,
           libraryName: String(record.libraryName || lib),
           license: String(record.license || "Open License"),
-          svgUrl,
-          previewUrls: [svgUrl]
+          svgUrl
         });
       }
 
-      if (isNewSearch) {
-        setIcons(parsedIcons);
-        if (parsedIcons.length > 0) setSelectedIcon(parsedIcons[0]);
-      } else {
-        setIcons((prev) => [...prev, ...parsedIcons]);
-        setPage(currentPage);
-      }
-
-      setTotal(Number(data.total) || parsedIcons.length);
+      setIcons((prev) => {
+        const seen = new Set(isNewSearch ? [] : prev.map((icon) => icon.id));
+        const added = parsedIcons.filter((icon) => !seen.has(icon.id) && seen.add(icon.id));
+        return isNewSearch ? added : [...prev, ...added];
+      });
+      if (isNewSearch) setSelectedIcon(parsedIcons[0] ?? null);
+      if (data.facets?.sourceSets?.length) setSourceSets(data.facets.sourceSets);
+      const totalMatches = data.total ?? parsedIcons.length;
+      setTotal(totalMatches);
+      setTotalPages(data.totalPages ?? Math.ceil(totalMatches / SEARCH_LIMIT));
+      setPage(currentPage);
+      setStatusMessage("");
     } catch (err) {
       if (controller.signal.aborted) return;
       if (isNewSearch) {
         setIcons([]);
         setTotal(0);
+      } else {
+        setLoadMoreFailed(true);
       }
       setStatusMessage("Icon search failed. Check your connection and try again.");
     } finally {
       if (!controller.signal.aborted) {
+        searchControllerRef.current = null;
         setLoading(false);
         setLoadingMore(false);
       }
     }
-  }, [query, library, style, legalOnly, page, token]);
+  }, [query, library, style, legalOnly, page, token, hasMore]);
 
   // Handle Infinite Scroll
   useEffect(() => {
     function handleScroll() {
-      if (!token || view !== "browse" || loading || loadingMore || icons.length >= total) return;
+      if (!token || view !== "browse" || loading || loadingMore || !hasMore || loadMoreFailed) return;
       const scrollPosition = window.innerHeight + window.scrollY;
       const threshold = document.documentElement.offsetHeight - 400;
       if (scrollPosition >= threshold) {
@@ -253,92 +297,105 @@ export function App() {
     }
     window.addEventListener("scroll", handleScroll);
     return () => window.removeEventListener("scroll", handleScroll);
-  }, [view, loading, loadingMore, icons.length, total, fetchIcons, token]);
+  }, [view, loading, loadingMore, hasMore, loadMoreFailed, fetchIcons, token]);
 
-  // Start Device Auth Pairing with bounded polling loop
-  async function handleStartAuth() {
+  function finishPairing(message: string | null) {
     authControllerRef.current?.abort();
+    authControllerRef.current = null;
+    if (pollTimerRef.current !== null) window.clearTimeout(pollTimerRef.current);
+    pollTimerRef.current = null;
+    setVerificationUri(null);
+    setStartingAuth(false);
+    setAuthError(message);
+  }
+
+  async function handleStartAuth() {
+    if (authControllerRef.current) return;
     const authController = new AbortController();
     authControllerRef.current = authController;
     setStartingAuth(true);
     setAuthError(null);
+    setPairingMessage("Waiting for browser approval…");
     try {
       const res = await fetch(DEVICE_START_ENDPOINT, {
         method: "POST",
+        redirect: "error",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ product: "webflow", clientName: "Webflow Extension" }),
-        signal: authController.signal
+        body: JSON.stringify({ product: "webflow", clientName: "Webflow Extension", pairingVersion: 2 }),
+        signal: AbortSignal.any([authController.signal, AbortSignal.timeout(15_000)])
       });
       const data = await res.json() as Record<string, unknown>;
-      if (!res.ok) throw new Error(String(data.error || "Failed to start device auth."));
+      if (authController.signal.aborted) return;
+      if (!res.ok) throw new Error(String(data.error || "Could not start pairing."));
 
-      const code = String(data.deviceCode || "");
-      const uCode = String(data.userCode || "");
-      const authorizationUri = createAuthorizationUrl(code);
-
-      setUserCode(uCode);
-      setVerificationUri(authorizationUri);
-
-      if (pollTimerRef.current) clearTimeout(pollTimerRef.current);
-      let pollAttempts = 0;
-      const MAX_POLL_ATTEMPTS = 60;
+      const deviceCode = String(data.deviceCode || "");
+      const userCode = String(data.userCode || "");
+      const { expiresIn, interval } = data;
+      if (!DEVICE_CODE_PATTERN.test(deviceCode) || !USER_CODE_PATTERN.test(userCode) ||
+          typeof expiresIn !== "number" || !Number.isSafeInteger(expiresIn) || expiresIn <= 0 || expiresIn > 3600 ||
+          typeof interval !== "number" || !Number.isSafeInteger(interval) || interval <= 0 || interval >= expiresIn) {
+        throw new Error("The server did not provide a valid pairing link. Please try again later.");
+      }
+      const deadline = Date.now() + expiresIn * 1000;
+      const pollInterval = interval * 1000;
+      setVerificationUri(createAuthorizationUrl(userCode));
 
       const pollDeviceStatus = async () => {
-        pollAttempts++;
-        if (pollAttempts > MAX_POLL_ATTEMPTS) {
-          pollTimerRef.current = null;
-          setAuthError("Pairing session expired. Please click Sign in to try again.");
-          setUserCode(null);
-          setVerificationUri(null);
+        if (authController.signal.aborted) return;
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) {
+          finishPairing("Pairing expired. Start again to get a new link.");
           return;
         }
 
         try {
           const statusRes = await fetch(DEVICE_STATUS_ENDPOINT, {
             method: "POST",
+            redirect: "error",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ deviceCode: code }),
-            signal: authController.signal
+            body: JSON.stringify({ deviceCode }),
+            signal: AbortSignal.any([authController.signal, AbortSignal.timeout(Math.min(remaining, 15_000))])
           });
           const statusData = await statusRes.json() as Record<string, unknown>;
+          if (authController.signal.aborted) return;
           if (
             statusRes.ok &&
             statusData.status === "authorized" &&
             typeof statusData.token === "string" &&
-            SESSION_TOKEN_PATTERN.test(statusData.token)
+            SESSION_TOKEN_PATTERN.test(statusData.token) &&
+            (statusData.access as { product?: unknown } | undefined)?.product === "webflow"
           ) {
-            pollTimerRef.current = null;
+            finishPairing(null);
             setToken(statusData.token);
-            setUserCode(null);
-            setVerificationUri(null);
             setStatusMessage("Connected. Press Search when you are ready to load icons.");
             return;
-          } else if (statusData.status === "authorized") {
-            pollTimerRef.current = null;
-            setAuthError("The authorization server returned an invalid session. Please try again.");
-            setUserCode(null);
-            setVerificationUri(null);
-            return;
-          } else if (statusData.status === "expired" || statusData.status === "denied") {
-            pollTimerRef.current = null;
-            setAuthError(`Pairing session ${statusData.status}. Please try again.`);
-            setUserCode(null);
-            setVerificationUri(null);
+          }
+          if (statusData.status === "expired") {
+            finishPairing("Pairing expired. Start again to get a new link.");
             return;
           }
+          if (statusData.status === "consumed" || statusData.status === "denied" || statusData.status === "invalid" || statusData.status === "authorized") {
+            finishPairing("This pairing link can no longer be used. Start again to get a new link.");
+            return;
+          }
+          if (!statusRes.ok || statusData.status !== "pending") throw new Error("Could not check pairing status.");
+          setPairingMessage("Waiting for browser approval…");
         } catch {
           if (authController.signal.aborted) return;
+          setPairingMessage("Could not reach the pairing service. Retrying…");
         }
 
         if (!authController.signal.aborted) {
-          pollTimerRef.current = window.setTimeout(() => void pollDeviceStatus(), 3000);
+          pollTimerRef.current = window.setTimeout(() => void pollDeviceStatus(), Math.max(0, Math.min(pollInterval, deadline - Date.now())));
         }
       };
 
-      pollTimerRef.current = window.setTimeout(() => void pollDeviceStatus(), 3000);
+      pollTimerRef.current = window.setTimeout(() => void pollDeviceStatus(), pollInterval);
     } catch (err) {
       if (!authController.signal.aborted) {
-        setAuthError(err instanceof Error ? err.message : "Pairing failed");
+        finishPairing(err instanceof TypeError || (err instanceof Error && err.name === "TimeoutError")
+          ? "Could not reach IconSearch to start pairing. Check your connection and try again."
+          : err instanceof Error ? err.message : "Could not start pairing.");
       }
     } finally {
       if (authControllerRef.current === authController) {
@@ -349,14 +406,19 @@ export function App() {
 
   function handleSignOut() {
     searchControllerRef.current?.abort();
-    authControllerRef.current?.abort();
-    if (pollTimerRef.current) clearTimeout(pollTimerRef.current);
+    searchControllerRef.current = null;
+    activeSearchRef.current = null;
+    finishPairing(null);
     setToken(null);
-    setUserCode(null);
-    setVerificationUri(null);
     setIcons([]);
     setSelectedIcon(null);
+    setShowCustomization(false);
     setTotal(0);
+    setPage(0);
+    setTotalPages(0);
+    setLoading(false);
+    setLoadingMore(false);
+    setLoadMoreFailed(false);
     setStatusMessage("");
   }
 
@@ -440,12 +502,6 @@ export function App() {
             </button>
           ) : (
             <div className="pairing-panel">
-              {userCode && (
-                <>
-                  <p className="pairing-label">PAIRING CODE</p>
-                  <div className="pairing-code">{userCode}</div>
-                </>
-              )}
               {isAllowedAuthUrl(verificationUri) && (
                 <a
                   href={verificationUri!}
@@ -456,7 +512,8 @@ export function App() {
                   Open Sign-In Page ↗
                 </a>
               )}
-              <p className="auth-waiting">Waiting for browser approval...</p>
+              <p className="auth-waiting" role="status">{pairingMessage}</p>
+              <button type="button" className="tab-btn" onClick={() => finishPairing("Pairing cancelled.")}>Cancel pairing</button>
             </div>
           )}
 
@@ -488,8 +545,9 @@ export function App() {
           {/* FILTERS */}
           <div className="filter-grid">
             <select value={library} onChange={(e) => setLibrary(e.target.value)} className="select-control">
-              {LIBRARIES.map(([val, label]) => (
-                <option key={val} value={val}>{label}</option>
+              <option value="all">All libraries</option>
+              {sourceSets.map(({ id, name }) => (
+                <option key={id} value={id}>{name}</option>
               ))}
             </select>
             <select value={style} onChange={(e) => setStyle(e.target.value)} className="select-control">
@@ -545,9 +603,7 @@ export function App() {
                   >
                     +
                   </span>
-                  <div className="icon-card-preview">
-                    <img src={icon.svgUrl} loading="lazy" alt="" className="icon-img" />
-                  </div>
+                  <IconPreview url={icon.svgUrl} />
                   <span className="icon-name">{icon.displayName}</span>
                   <span className="icon-lib">{icon.libraryName}</span>
                 </button>
@@ -555,86 +611,95 @@ export function App() {
             </div>
           )}
 
-          {loadingMore && <div className="loading-indicator">Loading more icons...</div>}
-
-          {/* STICKY BOTTOM DOCK (ALWAYS VISIBLE PINNED AT BOTTOM) */}
-          <div className="sticky-bottom-dock">
-            {/* SELECTED ICON CARD */}
-            <div className="selected-panel">
-              <div className="selected-preview-box">
-                {selectedIcon ? (
-                  <img src={selectedIcon.svgUrl} alt={selectedIcon.displayName} className="selected-preview-img" />
-                ) : (
-                  <span className="no-selection-placeholder">No Icon</span>
-                )}
-              </div>
-              <div className="selected-info">
-                <h2 className="selected-title">{selectedIcon ? selectedIcon.displayName : "Select an Icon"}</h2>
-                <p className="selected-meta">{selectedIcon ? `${selectedIcon.libraryName} | ${selectedIcon.license}` : "Click + or double-click to insert"}</p>
-              </div>
-            </div>
-
-            {/* COMPACT CONTROLS */}
-            <div className="controls-box controls-box-flush">
-              <div className="control-row">
-                <label className="control-label">
-                  <span>Size ({size}px)</span>
-                  <input
-                    type="range"
-                    min="16"
-                    max="512"
-                    step="8"
-                    value={size}
-                    onChange={(e) => setSize(Number(e.target.value))}
-                    className="range-input"
-                  />
-                </label>
-                <label className="control-label">
-                  <span>Color</span>
-                  <div className="color-picker-wrap">
-                    <input
-                      type="color"
-                      value={color}
-                      onChange={(e) => setColor(e.target.value)}
-                      className="color-input"
-                    />
-                    <input
-                      type="text"
-                      value={color.toUpperCase()}
-                      onChange={(e) => isSafeHex(e.target.value) && setColor(e.target.value)}
-                      className="hex-input"
-                      maxLength={7}
-                    />
-                  </div>
-                </label>
-              </div>
-
-              <div className="swatch-row swatch-row-flush">
-                {SWATCHES.map(([swatchColor, swatchClass]) => (
-                  <button
-                    key={swatchColor}
-                    type="button"
-                    className={`swatch-btn ${swatchClass} ${color.toUpperCase() === swatchColor ? "is-active" : ""}`}
-                    onClick={() => setColor(swatchColor)}
-                    aria-label={`Select color ${swatchColor}`}
-                  />
-                ))}
-              </div>
-
-              <button
-                type="button"
-                className="btn-primary insert-selected-button"
-                disabled={!selectedIcon || !selection.canInsert || inserting}
-                onClick={() => selectedIcon && void handleInsertIcon(selectedIcon)}
-              >
-                {inserting
-                  ? "Inserting icon..."
-                  : selectedIcon
-                    ? "Insert selected icon"
-                    : "Select an icon to insert"}
+          {view === "browse" && hasMore && !loading && (
+            <div className="loading-indicator">
+              <button type="button" className="btn-primary" disabled={loadingMore} onClick={() => void fetchIcons(false)}>
+                {loadingMore ? "Loading more icons…" : loadMoreFailed ? "Retry loading icons" : "Load more icons"}
               </button>
             </div>
-          </div>
+          )}
+
+          {selectedIcon && (
+            <section className="sticky-bottom-dock" aria-label="Selected icon">
+              <div className="selected-panel">
+                <div className="selected-preview-box">
+                  <img src={selectedIcon.svgUrl} alt="" className="selected-preview-img" />
+                </div>
+                <div className="selected-info">
+                  <h2 className="selected-title" title={selectedIcon.displayName}>{selectedIcon.displayName}</h2>
+                  <p className="selected-meta">{selectedIcon.libraryName} · {selectedIcon.license}</p>
+                </div>
+                <div className="selected-actions">
+                  <button
+                    type="button"
+                    className="customize-button"
+                    aria-controls="icon-customization"
+                    aria-expanded={showCustomization}
+                    onClick={() => setShowCustomization(!showCustomization)}
+                  >
+                    Customize
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-primary insert-selected-button"
+                    disabled={!selection.canInsert || inserting}
+                    title={selection.canInsert ? undefined : selection.reason}
+                    onClick={() => void handleInsertIcon(selectedIcon)}
+                  >
+                    {inserting ? "Inserting…" : "Insert icon"}
+                  </button>
+                </div>
+              </div>
+
+              <div id="icon-customization" className="controls-box" hidden={!showCustomization}>
+                <div className="control-row">
+                  <label className="control-label">
+                    <span>Size ({size}px)</span>
+                    <input
+                      type="range"
+                      min="16"
+                      max="512"
+                      step="8"
+                      value={size}
+                      onChange={(e) => setSize(Number(e.target.value))}
+                      className="range-input"
+                    />
+                  </label>
+                  <label className="control-label">
+                    <span>Color</span>
+                    <div className="color-picker-wrap">
+                      <input
+                        type="color"
+                        value={color}
+                        onChange={(e) => setColor(e.target.value)}
+                        className="color-input"
+                      />
+                      <input
+                        type="text"
+                        value={color.toUpperCase()}
+                        onChange={(e) => isSafeHex(e.target.value) && setColor(e.target.value)}
+                        className="hex-input"
+                        maxLength={7}
+                      />
+                    </div>
+                  </label>
+                </div>
+
+                <div className="swatch-row">
+                  {SWATCHES.map(([swatchColor, swatchClass]) => (
+                    <button
+                      key={swatchColor}
+                      type="button"
+                      className={`swatch-btn ${swatchClass} ${color.toUpperCase() === swatchColor ? "is-active" : ""}`}
+                      onClick={() => setColor(swatchColor)}
+                      aria-label={`Select color ${swatchColor}`}
+                    />
+                  ))}
+                </div>
+
+              </div>
+            </section>
+          )}
         </main>
       )}
     </div>

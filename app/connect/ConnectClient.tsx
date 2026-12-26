@@ -11,7 +11,7 @@ const AuthModal = dynamic(() => import('@/app/components/AuthModal'), { ssr: fal
 
 type ConnectClientProps = {
   product: string
-  code: string
+  userCode: string
   authError: string
 }
 
@@ -37,6 +37,7 @@ const productNames: Record<string, string> = {
   wordpress: 'WordPress plugin',
   penpot: 'Penpot plugin',
   sketch: 'Sketch plugin',
+  obsidian: 'Obsidian plugin',
 }
 
 const productShortNames: Record<string, string> = {
@@ -55,9 +56,10 @@ const productShortNames: Record<string, string> = {
   wordpress: 'WordPress',
   penpot: 'Penpot',
   sketch: 'Sketch',
+  obsidian: 'Obsidian',
 }
 
-export default function ConnectClient({ product, code, authError }: ConnectClientProps) {
+export default function ConnectClient({ product, userCode, authError }: ConnectClientProps) {
   const [user, setUser] = useState<User | null>(null)
   const [checkingUser, setCheckingUser] = useState(true)
   const [showAuth, setShowAuth] = useState(false)
@@ -65,10 +67,10 @@ export default function ConnectClient({ product, code, authError }: ConnectClien
   const [error, setError] = useState(authError)
   const [approval, setApproval] = useState<Approval | null>(null)
 
-  const validRequest = Boolean(productNames[product] && code.length >= 20)
+  const validRequest = Object.hasOwn(productNames, product) && /^(?:wfu|icu)_[A-Za-z0-9_-]{22}$/.test(userCode)
   const redirectTo = useMemo(
-    () => `/connect?product=${encodeURIComponent(product)}&code=${encodeURIComponent(code)}`,
-    [code, product]
+    () => `/connect?${new URLSearchParams({ product, userCode })}`,
+    [product, userCode]
   )
   const productLabel = productNames[product] || 'IconSearch app'
 
@@ -103,7 +105,7 @@ export default function ConnectClient({ product, code, authError }: ConnectClien
       const response = await fetch('/api/device/approve', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ product, code }),
+        body: JSON.stringify({ product, userCode }),
       })
       const payload = await response.json()
       if (!response.ok) throw new Error(payload.error || 'Could not approve this device.')

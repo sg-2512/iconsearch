@@ -65,8 +65,8 @@ type ExtensionAccess = {
   expiresAt: string;
 };
 
-const EXTENSION_API_URL = 'https://iconsearch.info/api/extension/icon-search';
-const AUTH_API_URL = 'https://iconsearch.info/api';
+const AUTH_API_URL = 'https://www.iconsearch.info/api';
+const EXTENSION_API_URL = `${AUTH_API_URL}/extension/icon-search`;
 const SESSION_TOKEN_KEY = 'iconsearch.sessionToken';
 const ACCESS_CACHE_KEY = 'iconsearch.accessCache';
 const RECENT_KEY = 'iconsearch.recentIcons';
@@ -1320,20 +1320,6 @@ function getPreviewUrls(icon: Record<string, unknown>): string[] {
   return Array.from(urls);
 }
 
-
-function cleanSvgUrl(url: string, library: string): string {
-  if (!url) return '';
-  if (library === 'tabler-icons' && url.includes('@tabler/icons/icons/')) {
-    return url.replace('@tabler/icons/icons/', '@tabler/icons@2.47.0/icons/');
-  }
-  if (library === 'phosphor-icons' && url.includes('@phosphor-icons/core/assets/')) {
-    return url.replace('@phosphor-icons/core/assets/', '@phosphor-icons/core@2.1.1/assets/');
-  }
-  if (library === 'lucide-icons' && url.includes('lucide-static/icons/')) {
-    return url.replace('lucide-static/icons/', 'lucide-static@0.415.0/icons/');
-  }
-  return url;
-}
 
 async function fetchSvgMarkup(icon: WebviewIcon): Promise<string> {
   let lastError = '';

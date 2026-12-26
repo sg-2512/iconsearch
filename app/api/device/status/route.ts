@@ -5,6 +5,7 @@ import {
   publicJson,
   publicOptions,
   randomToken,
+  DEVICE_POLL_CODE_PATTERN,
 } from '@/lib/device-auth'
 import { createSupabaseAdminClient } from '@/lib/supabase-admin'
 
@@ -27,8 +28,9 @@ export async function POST(request: Request) {
     return publicJson({ error: 'Invalid JSON body.' }, { status: 400 })
   }
 
-  const deviceCode = typeof body.deviceCode === 'string' ? body.deviceCode.trim() : ''
+  const deviceCode = typeof body?.deviceCode === 'string' ? body.deviceCode.trim() : ''
   if (!deviceCode) return publicJson({ error: 'Missing device code.' }, { status: 400 })
+  if (!DEVICE_POLL_CODE_PATTERN.test(deviceCode)) return publicJson({ status: 'invalid' }, { status: 404 })
 
   try {
     const codeHash = hashOpaqueToken(deviceCode)
@@ -36,9 +38,11 @@ export async function POST(request: Request) {
       .from('device_codes')
       .select('approved_by,consumed_at,expires_at')
       .eq('code_hash', codeHash)
+      .not('browser_code_hash', 'is', null)
       .maybeSingle()
 
-    if (error || !device) return publicJson({ status: 'invalid' }, { status: 404 })
+    if (error) throw error
+    if (!device) return publicJson({ status: 'invalid' }, { status: 404 })
     if (new Date(device.expires_at).getTime() <= Date.now()) {
       return publicJson({ status: 'expired' }, { status: 410 })
     }
@@ -57,13 +61,10 @@ export async function POST(request: Request) {
     const result = Array.isArray(data) ? data[0] : data
     if (!result) throw new Error('No session was returned.')
 
-    const { data: userResult } = await admin.auth.admin.getUserById(result.session_user_id)
-
     return publicJson({
       status: 'authorized',
       token: sessionToken,
       access: {
-        email: userResult.user?.email || '',
         product: result.session_product,
         tier: result.entitlement_tier,
         founderNumber: result.entitlement_founder_number,
@@ -71,14 +72,9 @@ export async function POST(request: Request) {
       },
     })
   } catch (error) {
-    console.error('Could not finish device sign-in:', error)
     const message = getErrorText(error)
-    const safeMessage =
-      message.includes('expired_device_code') ? 'The sign-in link expired. Please try again.' :
-      message.includes('consumed_device_code') ? 'The sign-in link was already used. Please try again.' :
-      message.includes('consume_device_code') || message.includes('schema cache')
-        ? 'Device sign-in is not fully configured. Run the latest Supabase migrations and try again.' :
-      'Could not finish sign-in.'
-    return publicJson({ error: safeMessage }, { status: 400 })
+    if (message.includes('expired_device_code')) return publicJson({ status: 'expired' }, { status: 410 })
+    if (message.includes('consumed_device_code')) return publicJson({ status: 'consumed' }, { status: 410 })
+    return publicJson({ error: 'Integration sign-in is temporarily unavailable.' }, { status: 503 })
   }
 }

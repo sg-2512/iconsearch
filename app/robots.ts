@@ -2,12 +2,11 @@ import type { MetadataRoute } from 'next'
 import { SITE_URL } from '../lib/seo'
 
 const allowPaths = ['/', '/api/icon-search', '/api/icons', '/api/svg/']
-const disallowPaths = ['/api/', '/auth/', '/account/', '/oauth/', '/connect']
+const disallowPaths = ['/api/', '/auth/', '/account', '/oauth/', '/connect']
 
 const searchEngineBots = [
   'Googlebot',
   'Bingbot',
-  'bingbot',
   'MSNBot',
   'DuckDuckBot',
   'Baiduspider',
@@ -16,6 +15,7 @@ const searchEngineBots = [
 
 const aiCrawlerBots = [
   'GPTBot',
+  'OAI-SearchBot',
   'ClaudeBot',
   'PerplexityBot',
   'Google-Extended',
@@ -46,10 +46,7 @@ export default function robots(): MetadataRoute.Robots {
       },
     ],
     sitemap: `${SITE_URL}/sitemap.xml`,
-    other: {
-      'llms-txt': `${SITE_URL}/llms.txt`,
-    },
-  } as MetadataRoute.Robots & { other?: Record<string, string> }
+  }
 }
 
 

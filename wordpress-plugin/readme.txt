@@ -1,10 +1,10 @@
-=== IconSearch Studio - Inline SVG Icons ===
+=== IconSearch Studio – Inline SVG Icons ===
 Contributors: iconsearch
 Tags: icons, svg, block editor, design, gutenberg
 Requires at least: 6.3
-Tested up to: 7.0
+Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.2.0
+Stable tag: 0.2.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -34,9 +34,9 @@ The plugin never receives your IconSearch password. It stores an encrypted, revo
 
 = External service =
 
-This plugin relies on IconSearch at https://iconsearch.info to provide account authentication, icon search results, and SVG files.
+This plugin relies on IconSearch at https://www.iconsearch.info to provide account authentication, icon search results, and SVG files.
 
-When a connected editor signs in or uses icon search, the plugin sends the device sign-in request, IconSearch session token, search text, selected filters, and requested icon identifiers to iconsearch.info. This happens only for logged-in WordPress editors who intentionally connect an IconSearch account and use the sidebar. The plugin does not send visitor data or published post content.
+When a connected editor signs in or uses icon search, the plugin sends the device sign-in request, IconSearch session token, search text, selected filters, and requested icon identifiers to www.iconsearch.info. This happens only for logged-in WordPress editors who intentionally connect an IconSearch account and use the sidebar. The plugin does not send visitor data or published post content.
 
 IconSearch Terms: https://iconsearch.info/terms
 
@@ -44,10 +44,10 @@ IconSearch Privacy Policy: https://iconsearch.info/privacy-policy
 
 == Installation ==
 
-1. Upload the `iconsearch` folder to `/wp-content/plugins/` or install the zip from **Plugins > Add New Plugin**.
-2. Activate **IconSearch**.
+1. Upload the `iconsearch-studio-inline-svg-icons` folder to `/wp-content/plugins/` or install the zip from **Plugins > Add New Plugin**.
+2. Activate **IconSearch Studio – Inline SVG Icons**.
 3. Open a post or page in the block editor.
-4. Open the IconSearch sidebar from the editor toolbar.
+4. Open the **IconSearch Studio** sidebar from the editor toolbar.
 5. Connect a free IconSearch account.
 
 == Frequently Asked Questions ==
@@ -83,6 +83,22 @@ IconSearch connections are saved separately for each WordPress user. The session
 Site owners can review suggested privacy-policy wording under **Settings > Privacy**.
 
 == Changelog ==
+
+= 0.2.4 =
+
+* Remove duplicate icon results and hide the previous results while a new search loads.
+
+= 0.2.3 =
+
+* Show when all icons have loaded and provide a button to load or retry additional search results.
+
+= 0.2.2 =
+
+* Align the package folder and translation strings with the requested WordPress.org slug.
+
+= 0.2.1 =
+
+* Use the direct IconSearch host for account requests, search, SVG downloads, and previews.
 
 = 0.2.0 =
 

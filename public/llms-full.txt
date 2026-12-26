@@ -1,10 +1,11 @@
 # IconSearch — Comprehensive Developer & LLM Reference (llms-full.txt)
 
-> IconSearch (https://iconsearch.info) is the independent vector discovery engine, design suite, and API service indexing 355,702 free SVG icons across 229 open-source libraries.
+> IconSearch (https://www.iconsearch.info) is the independent vector discovery engine, design suite, and API service indexing 355,702 free SVG icons across 229 open-source libraries.
 
-Primary URL: https://iconsearch.info
-API Base URL: https://iconsearch.info/api
-Documentation: https://iconsearch.info/docs/agents
+Primary URL: https://www.iconsearch.info
+API Base URL: https://www.iconsearch.info/api
+SVG icon guides: https://www.iconsearch.info/blog
+Documentation: https://www.iconsearch.info/docs/agents
 Last Updated: August 2026
 
 ---
@@ -191,7 +192,7 @@ IconSearch provides search, in-browser customization, programmatic vector genera
 ## 4. Public REST API Reference
 
 ### Base URL
-`https://iconsearch.info/api`
+`https://www.iconsearch.info/api`
 
 ### Rate Limits
 - Public requests: 120 requests / minute per IP
@@ -232,8 +233,8 @@ Response Schema:
 ```
 
 ### Endpoint 2: Raw SVG Endpoint (`GET /api/svg/[library]/[iconName]`)
-- URL: `https://iconsearch.info/api/svg/:library/:iconName`
-- Example: `https://iconsearch.info/api/svg/lucide-icons/check`
+- URL: `https://www.iconsearch.info/api/svg/:library/:iconName`
+- Example: `https://www.iconsearch.info/api/svg/lucide-icons/check`
 - Returns: Clean, optimized XML SVG string with `Content-Type: image/svg+xml`.
 
 ---

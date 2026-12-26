@@ -12,6 +12,7 @@ import {
 } from '../../../data/library-catalog'
 import {
   getIconSourceSetId,
+  getIconSourceSet,
   ICON_SOURCE_SET_COUNT,
   ICON_SOURCE_SET_OPTIONS,
 } from '../../../lib/icon-source-sets'
@@ -22,6 +23,8 @@ import {
   scoreIconIntent,
 } from '../../../lib/icon-intent'
 import { CATEGORY_KEYWORDS_MAP } from '../../../lib/categories'
+import { getRequestFingerprint, getTrustedClientIp } from '../../../lib/device-auth'
+import { createSupabaseAdminClient } from '../../../lib/supabase-admin'
 
 const LIBRARY_OPTIONS = allLibraries
   .map(({ id, name }) => ({ id, name }))
@@ -219,6 +222,10 @@ type NormalizableIcon = {
   name?: unknown
   previewUrls?: unknown
   svgUrl?: unknown
+  exportAllowed?: boolean
+  npmPackage?: unknown
+  reactImport?: unknown
+  reactUsage?: unknown
 }
 
 type SearchIcon = NormalizableIcon & {
@@ -250,16 +257,37 @@ const ipCache = new Map<string, { count: number; resetTime: number }>()
 const RATE_LIMIT_WINDOW = 60 * 1000 // 1 minute
 const MAX_REQUESTS = 120 // 120 requests per minute
 
-function isRateLimited(ip: string): boolean {
+async function isRateLimited(request: Request): Promise<boolean> {
+  const ip = getTrustedClientIp(request)
+  const admin = createSupabaseAdminClient()
+  if (admin && process.env.NODE_ENV === 'production' && ip) {
+    try {
+      const { data, error } = await admin.rpc('take_search_request', {
+        p_fingerprint: getRequestFingerprint(request),
+        p_limit: MAX_REQUESTS,
+      })
+      if (!error && typeof data === 'boolean') return !data
+    } catch {
+      // Keep the public catalog usable during a database outage.
+    }
+  }
+
+  const key = ip || 'unknown'
   const now = Date.now()
-  const record = ipCache.get(ip)
+  if (ipCache.size >= 5_000) {
+    for (const [entry, value] of ipCache) {
+      if (value.resetTime <= now) ipCache.delete(entry)
+    }
+    if (ipCache.size >= 5_000 && !ipCache.has(key)) return true
+  }
+  const record = ipCache.get(key)
   if (!record) {
-    ipCache.set(ip, { count: 1, resetTime: now + RATE_LIMIT_WINDOW })
+    ipCache.set(key, { count: 1, resetTime: now + RATE_LIMIT_WINDOW })
     return false
   }
   
   if (now > record.resetTime) {
-    ipCache.set(ip, { count: 1, resetTime: now + RATE_LIMIT_WINDOW })
+    ipCache.set(key, { count: 1, resetTime: now + RATE_LIMIT_WINDOW })
     return false
   }
   
@@ -272,7 +300,15 @@ function normalizePreviewUrls(icon: NormalizableIcon) {
   const name = typeof icon.name === 'string' ? icon.name : ''
   if (!library || !name) return
 
-  const internalPath = `/api/svg/${encodeURIComponent(library)}/${encodeURIComponent(name.replace(/\.svg$/i, ''))}`
+  const sourceSet = getIconSourceSet(library)
+  const assetRoute = sourceSet?.exportAllowed === false ? 'icon-preview' : 'svg'
+  if (sourceSet) icon.exportAllowed = sourceSet.exportAllowed
+  if (sourceSet?.exportAllowed === false) {
+    icon.npmPackage = ''
+    icon.reactImport = ''
+    icon.reactUsage = ''
+  }
+  const internalPath = `/api/${assetRoute}/${encodeURIComponent(library)}/${encodeURIComponent(name.replace(/\.svg$/i, ''))}`
   icon.svgUrl = internalPath
   icon.previewUrls = [internalPath]
 }
@@ -440,12 +476,7 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url)
 
   // 1. IP Abuse Protection / Rate Limiting (Phase 4 Upgrade)
-  const clientIp = request.headers.get('x-forwarded-for') || 
-                   request.headers.get('x-real-ip') || 
-                   '127.0.0.1'
-  
-  if (isRateLimited(clientIp)) {
-    console.warn(`[API Rate Limit] Blocked IP: ${clientIp} due to high search query hits`)
+  if (await isRateLimited(request)) {
     return new NextResponse(
       JSON.stringify({ error: 'Too Many Requests', message: 'You have exceeded your rate limit of 120 requests per minute.' }),
       {
@@ -710,7 +741,7 @@ export async function GET(request: Request) {
   const baseFacets = legalOnly ? cachedFacets?.legal : cachedFacets?.all
 
   const elapsed = (performance.now() - startTime).toFixed(2)
-  console.log(`[API Search] query: "${query || idsParam || '(none)'}", results: ${total}, taken: ${elapsed}ms`)
+  console.log(`[API Search] results: ${total}, taken: ${elapsed}ms`)
 
   return NextResponse.json({
     icons: paginated,

@@ -3,7 +3,7 @@ import { createPageMetadata } from '../../lib/seo'
 import FramerTemplateClient from './FramerTemplateClient'
 
 export const metadata = createPageMetadata({
-  title: 'ICON/FOLIO — Free Framer Template by IconSearch',
+  title: 'ICON/FOLIO — Free Framer Portfolio Template',
   description:
     'A dynamic, icon-first portfolio template with a searchable icon lab, live style controls, and playful editorial layouts.',
   path: '/framer-template',

@@ -1,8 +1,12 @@
 import { createHash, randomBytes } from 'node:crypto'
+import { isIP } from 'node:net'
 
-export const DEVICE_CODE_TTL_MS = 30 * 60 * 1000
-export const EXTENSION_SESSION_TTL_MS = 90 * 24 * 60 * 60 * 1000
+export const DEVICE_CODE_TTL_MS = 10 * 60 * 1000
+export const EXTENSION_SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000
 export const DEVICE_POLL_INTERVAL_SECONDS = 3
+export const DEVICE_USER_CODE_PATTERN = /^(?:wfu|icu)_[A-Za-z0-9_-]{22}$/
+export const WEBFLOW_DEVICE_CODE_PREFIX = 'wfd_'
+export const DEVICE_POLL_CODE_PATTERN = /^(?:wfd_)?[A-Za-z0-9_-]{43}$/
 
 export type ExtensionProduct =
   | 'vscode'
@@ -20,6 +24,7 @@ export type ExtensionProduct =
   | 'wordpress'
   | 'penpot'
   | 'sketch'
+  | 'obsidian'
 
 export function parseExtensionProduct(value: unknown): ExtensionProduct | null {
   return value === 'vscode' ||
@@ -36,7 +41,8 @@ export function parseExtensionProduct(value: unknown): ExtensionProduct | null {
     value === 'adobe' ||
     value === 'wordpress' ||
     value === 'penpot' ||
-    value === 'sketch'
+    value === 'sketch' ||
+    value === 'obsidian'
     ? value
     : null
 }
@@ -62,17 +68,21 @@ export function getBearerToken(request: Request) {
   return scheme?.toLowerCase() === 'bearer' && token ? token.trim() : null
 }
 
+export function getTrustedClientIp(request: Request) {
+  const header = process.env.VERCEL === '1' ? 'x-vercel-forwarded-for' : process.env.TRUSTED_CLIENT_IP_HEADER
+  const ip = header && request.headers.get(header)?.trim()
+  return ip && isIP(ip) ? ip : null
+}
+
 export function getRequestFingerprint(request: Request) {
-  const forwardedFor = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
-  const ip = forwardedFor || request.headers.get('x-real-ip') || 'unknown'
-  const userAgent = request.headers.get('user-agent') || 'unknown'
-  return hashOpaqueToken(`${ip}|${userAgent}`)
+  return hashOpaqueToken(`client-ip:${getTrustedClientIp(request) || 'unknown'}`)
 }
 
 export function publicSiteUrl(request: Request) {
   const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim()
-  if (configured) return configured.replace(/\/+$/, '')
-  return new URL(request.url).origin
+  const url = new URL(configured || request.url)
+  if (url.origin === 'https://iconsearch.info') url.hostname = 'www.iconsearch.info'
+  return url.origin
 }
 
 export const publicApiHeaders = {

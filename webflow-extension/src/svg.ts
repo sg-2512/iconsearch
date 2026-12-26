@@ -1,4 +1,9 @@
 import DOMPurify from "dompurify";
+import tablerSvgNames from "./tabler-svg-names.json";
+
+export const ICONSEARCH_ORIGIN = "https://www.iconsearch.info";
+const TABLER_LIBRARIES = new Set(["tabler", "tabler-icons", "iconify-tabler"]);
+const TABLER_SVG_ALIASES: Record<string, string> = tablerSvgNames.aliases;
 
 const ALLOWED_HOSTNAMES = new Set([
   "iconsearch.info",
@@ -29,7 +34,7 @@ export type StyledSvgOptions = {
 export function isAllowedHost(url: string): boolean {
   try {
     const parsed = new URL(url);
-    if (parsed.protocol !== "https:") return false;
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.port) return false;
     return ALLOWED_HOSTNAMES.has(parsed.hostname.toLowerCase());
   } catch {
     return false;
@@ -39,18 +44,21 @@ export function isAllowedHost(url: string): boolean {
 export function normalizeHttpsUrl(value: unknown): string {
   if (typeof value !== "string") return "";
   const trimmed = value.trim();
-  const candidate = trimmed.startsWith("//")
-    ? `https:${trimmed}`
-    : trimmed.startsWith("/")
-    ? `https://iconsearch.info${trimmed}`
-    : trimmed;
+  if (!trimmed || !/^(\/|https:\/\/)/i.test(trimmed)) return "";
   try {
-    const parsed = new URL(candidate);
-    if (parsed.protocol !== "https:") return "";
+    const parsed = new URL(trimmed, ICONSEARCH_ORIGIN);
+    if (parsed.origin === "https://iconsearch.info") parsed.hostname = "www.iconsearch.info";
     return isAllowedHost(parsed.toString()) ? parsed.toString() : "";
   } catch {
     return "";
   }
+}
+
+export function getIconSvgUrl(library: string, name: string, url: unknown): string {
+  if (TABLER_LIBRARIES.has(library) && Object.hasOwn(TABLER_SVG_ALIASES, name)) {
+    return `${ICONSEARCH_ORIGIN}/api/svg/tabler/${TABLER_SVG_ALIASES[name]}`;
+  }
+  return normalizeHttpsUrl(url);
 }
 
 export function isSafeHex(value: string): boolean {

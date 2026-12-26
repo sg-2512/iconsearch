@@ -7,7 +7,7 @@ export const API_BASE =
   typeof globalThis !== "undefined" &&
   typeof (globalThis as { ICONSEARCH_API_BASE?: unknown }).ICONSEARCH_API_BASE === "string"
     ? String((globalThis as { ICONSEARCH_API_BASE?: unknown }).ICONSEARCH_API_BASE).replace(/\/+$/, "")
-    : "https://iconsearch.info";
+    : "https://www.iconsearch.info";
 
 export const LIBRARIES = [
   ["all", "All libraries"],

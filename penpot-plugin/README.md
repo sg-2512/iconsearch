@@ -15,11 +15,11 @@ Search 355,000+ icons and insert sanitized, editable SVG vectors directly into a
 
 1. From the repository root, run `npm run test:penpot`.
 2. Run `npm run dev`.
-3. Confirm `http://localhost:3000/penpot/manifest.local.json` opens and references `code.local.js`.
+3. Confirm `http://localhost:3000/penpot/dev/manifest.json` opens and references `code.local.js`. Penpot expects the install URL to end in `/manifest.json`.
 4. In a Penpot design file, open the Plugin Manager (`Ctrl+Alt+P`, or `Cmd+Option+P` on macOS).
 5. Install a plugin from this manifest URL:
 
-   `http://localhost:3000/penpot/manifest.local.json`
+   `http://localhost:3000/penpot/dev/manifest.json`
 
 6. Run IconSearch, connect, search for an icon, and select **Insert into Penpot**.
 7. Confirm one editable vector is created at the viewport center and selected in the Layers panel.

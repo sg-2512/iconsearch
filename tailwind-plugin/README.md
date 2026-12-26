@@ -98,7 +98,7 @@ Supported icon references:
 - `home` when `defaultCollection` is configured
 - Full `https://...svg` URLs
 
-By default, the plugin emits Iconify-compatible SVG URLs because that gives broad coverage across IconSearch libraries. Use `source: "iconsearch"` if you want URLs pointed at IconSearch preview paths:
+By default, the generated CSS requests SVGs from IconSearch. Visitors' browsers contact the chosen provider when rendering a mask. Set `source: "iconify"` to use the Iconify CDN.
 
 ```js
 require("@iconsearch/tailwind")({

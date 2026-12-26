@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { LIBRARIES } from "./constants";
-import { finishSignIn, searchIcons, startSignIn } from "./api";
+import { finishSignIn, revokeSession, searchIcons, startSignIn } from "./api";
 import { clearPendingDeviceCode, clearSession, readPendingDeviceCode, readSession, savePendingDeviceCode, saveSession } from "./storage";
 import { createSnippet } from "./snippets";
 import type { IconSearchIcon, OutputFormat, StoredSession } from "./types";
@@ -98,7 +98,15 @@ export function IconSearchPanel() {
     }
   }
 
-  function signOut() {
+  async function signOut() {
+    if (session?.token) {
+      try {
+        await revokeSession(session.token);
+      } catch {
+        setError("Could not sign out. Check your connection and try again.");
+        return;
+      }
+    }
     clearSession();
     clearPendingDeviceCode();
     setSession(null);

@@ -189,9 +189,9 @@ export default function VSCodeExtensionPage() {
             revocable session token, while the live API handles icon search and preview delivery.
           </p>
         </div>
-        <Link className="secondary-action compact" href="/account">
+        <a className="secondary-action compact" href="/account">
           Manage account
-        </Link>
+        </a>
       </section>
 
       <section className="final-cta">

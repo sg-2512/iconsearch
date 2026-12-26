@@ -1,8 +1,9 @@
 import {
   DEVICE_CODE_TTL_MS,
   DEVICE_POLL_INTERVAL_SECONDS,
-  getErrorText,
+  WEBFLOW_DEVICE_CODE_PREFIX,
   getRequestFingerprint,
+  getTrustedClientIp,
   hashOpaqueToken,
   parseExtensionProduct,
   publicJson,
@@ -20,85 +21,47 @@ export function OPTIONS() {
 
 export async function POST(request: Request) {
   const admin = createSupabaseAdminClient()
-  if (!admin) {
-    return publicJson({ error: 'Extension authentication is not configured.' }, { status: 503 })
-  }
+  if (!admin) return unavailable()
 
-  let body: Record<string, unknown>
-  try {
-    body = await request.json()
-  } catch {
-    return publicJson({ error: 'Invalid JSON body.' }, { status: 400 })
-  }
-
-  const product = parseExtensionProduct(body.product)
-  if (!product) {
-    return publicJson(
-      {
-        error:
-          'Product must be vscode, figma, chrome, framer, raycast, mcp, jetbrains, storybook, canva, tailwind, webflow, adobe, wordpress, penpot, or sketch.',
-      },
-      { status: 400 }
-    )
-  }
+  const body = await request.json().catch(() => null)
+  const product = parseExtensionProduct(body?.product)
+  if (!product) return publicJson({ error: 'Invalid integration product.' }, { status: 400 })
 
   try {
-    const fingerprint = getRequestFingerprint(request)
-    const since = new Date(Date.now() - DEVICE_CODE_TTL_MS).toISOString()
-    const { count } = await admin
-      .from('device_codes')
-      .select('id', { count: 'exact', head: true })
-      .eq('request_fingerprint', fingerprint)
-      .gte('created_at', since)
-
-    if ((count || 0) >= 100) {
-      return publicJson({ error: 'Too many sign-in attempts. Try again shortly.' }, { status: 429 })
-    }
-
-    const deviceCode = randomToken()
-    const expiresAt = new Date(Date.now() + DEVICE_CODE_TTL_MS)
-    const clientName =
-      typeof body.clientName === 'string'
-        ? body.clientName.trim().slice(0, 80) || 'IconSearch'
-        : 'IconSearch'
-
-    // Auto-ensure product exists in products table (100% completely free forever)
-    try {
-      await admin.from('products').upsert(
-        { id: product, name: `IconSearch for ${product.charAt(0).toUpperCase() + product.slice(1)}`, founder_limit: 2147483647 },
-        { onConflict: 'id' }
-      )
-    } catch (_) {}
-
-    const { error } = await admin.from('device_codes').insert({
-      code_hash: hashOpaqueToken(deviceCode),
-      product,
-      client_name: clientName,
-      request_fingerprint: fingerprint,
-      expires_at: expiresAt.toISOString(),
+    // Keep the Webflow prefixes and the polling-code shape used by installed clients.
+    const deviceCode = (product === 'webflow' ? WEBFLOW_DEVICE_CODE_PREFIX : '') + randomToken()
+    const userCode = (product === 'webflow' ? 'wfu_' : 'icu_') + randomToken(16)
+    const { data: issued, error } = await admin.rpc('issue_device_pairing', {
+      p_device_code_hash: hashOpaqueToken(deviceCode),
+      p_browser_code_hash: hashOpaqueToken(userCode),
+      p_product: product,
+      p_client_name: typeof body.clientName === 'string' ? body.clientName.trim().slice(0, 80) || 'IconSearch' : 'IconSearch',
+      p_fingerprint: getRequestFingerprint(request),
+      p_limit: getTrustedClientIp(request) ? 30 : 200,
     })
-
-    if (error) {
-      console.error('Device code insert error:', error)
-      const errDetail = error.message || error.details || error.hint || error.code || 'Unknown DB error'
-      return publicJson({ error: 'Could not start sign-in.', details: errDetail }, { status: 500 })
+    if (error) return unavailable()
+    if (issued !== true) {
+      return publicJson({ error: 'Too many sign-in attempts. Try again shortly.' }, {
+        status: 429, headers: { 'Retry-After': String(DEVICE_CODE_TTL_MS / 1000) },
+      })
     }
 
     const verificationUrl = new URL('/connect', publicSiteUrl(request))
     verificationUrl.searchParams.set('product', product)
-    verificationUrl.searchParams.set('code', deviceCode)
-
+    verificationUrl.searchParams.set('userCode', userCode)
     return publicJson({
       deviceCode,
-      verificationUri: new URL('/connect', publicSiteUrl(request)).toString(),
+      userCode,
+      verificationUri: new URL('/connect', verificationUrl).toString(),
       verificationUriComplete: verificationUrl.toString(),
-      expiresIn: Math.floor(DEVICE_CODE_TTL_MS / 1000),
+      expiresIn: DEVICE_CODE_TTL_MS / 1000,
       interval: DEVICE_POLL_INTERVAL_SECONDS,
     })
-  } catch (error) {
-    console.error('Could not start extension authentication:', error)
-    const errObj = error as Record<string, unknown>
-    const msg = typeof error === 'string' ? error : String(errObj?.message || errObj?.details || error)
-    return publicJson({ error: 'Could not start sign-in.', details: msg }, { status: 500 })
+  } catch {
+    return unavailable()
   }
+}
+
+function unavailable() {
+  return publicJson({ error: 'Integration sign-in is temporarily unavailable.' }, { status: 503 })
 }

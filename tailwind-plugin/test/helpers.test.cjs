@@ -5,27 +5,27 @@ const iconSearchTailwind = require("../index.cjs");
 
 assert.equal(
   iconSearchTailwind.buildIconMaskUrl("lucide--home"),
-  "https://api.iconify.design/lucide/home.svg",
+  "https://www.iconsearch.info/api/svg/lucide/home?v=v1",
 );
 
 assert.equal(
   iconSearchTailwind.buildIconMaskUrl("lucide:search"),
-  "https://api.iconify.design/lucide/search.svg",
+  "https://www.iconsearch.info/api/svg/lucide/search?v=v1",
 );
 
 assert.equal(
-  iconSearchTailwind.buildIconMaskUrl("iconify-mdi--account"),
+  iconSearchTailwind.buildIconMaskUrl("iconify-mdi--account", { source: "iconify" }),
   "https://api.iconify.design/mdi/account.svg",
 );
 
 assert.equal(
   iconSearchTailwind.buildIconMaskUrl("home", { defaultCollection: "lucide" }),
-  "https://api.iconify.design/lucide/home.svg",
+  "https://www.iconsearch.info/api/svg/lucide/home?v=v1",
 );
 
 assert.equal(
   iconSearchTailwind.buildIconMaskUrl("bootstrap-icons--alarm", { source: "iconsearch" }),
-  "https://iconsearch.info/api/icon-preview/bootstrap-icons/alarm?v=named-library-preview-v3",
+  "https://www.iconsearch.info/api/svg/bootstrap-icons/alarm?v=v1",
 );
 
 assert.equal(
@@ -42,7 +42,7 @@ const utility = iconSearchTailwind.createIconUtility("heroicons--academic-cap", 
 assert.equal(utility.display, "inline-block");
 assert.equal(utility.width, "1.25em");
 assert.equal(utility.height, "1.25em");
-assert.match(utility.mask, /https:\/\/api\.iconify\.design\/heroicons\/academic-cap\.svg/);
+assert.match(utility.mask, /https:\/\/www\.iconsearch\.info\/api\/svg\/heroicons\/academic-cap\?v=v1/);
 assert.match(utility["-webkit-mask"], /contain/);
 
 assert.equal(typeof iconSearchTailwind, "function");

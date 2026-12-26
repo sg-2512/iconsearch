@@ -3,7 +3,7 @@ import { GET as getSvg } from '@/app/api/svg/[library]/[name]/route'
 import { loadIcons } from '@/app/api/icon-search/route'
 import { authenticateAgentRequest, consumeAgentQuota, withAgentHeaders } from '@/lib/agent-api'
 import { publicJson, publicOptions } from '@/lib/device-auth'
-import { enrichExtensionIcon, getIconSourceSetId } from '@/lib/icon-source-sets'
+import { enrichExtensionIcon, getIconSourceSet, getIconSourceSetId } from '@/lib/icon-source-sets'
 
 export const runtime = 'nodejs'
 
@@ -32,6 +32,9 @@ export async function GET(
     (candidate) => getIconSourceSetId(candidate.library) === library && candidate.name.replace(/\.svg$/i, '').toLowerCase() === name,
   )
   if (!icon) return publicJson({ error: 'Icon not found.' }, { status: 404 })
+  if (!getIconSourceSet(icon.library)?.exportAllowed) {
+    return publicJson({ error: 'This collection is available for preview only.' }, { status: 403 })
+  }
 
   const quota = await consumeAgentQuota(auth.context, 'retrieve')
   if (!quota.ok) return quota.response

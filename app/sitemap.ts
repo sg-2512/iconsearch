@@ -3,17 +3,21 @@ import { allLibraries } from '../data/library-catalog'
 import snapshot from '../data/icon-search.snapshot.json'
 import { staticPages } from '../data/static-pages'
 import { CATEGORIES } from '../lib/categories'
+import { COMPARISONS } from '../data/comparisons'
+import { KEYWORD_HUBS } from '../data/keyword-hubs'
+import { getIconSitemapChunk, TOTAL_ICON_SITEMAP_CHUNKS } from '../lib/icon-sitemaps'
 import { SITE_URL } from '../lib/seo'
+import { blogPath, getBlogPosts } from '../lib/blog'
 
 const knownPageDates = new Map(staticPages.map((page) => [page.href, page.date]))
-knownPageDates.set('/', '2026-08-20')
+knownPageDates.set('/', '2026-12-04')
 knownPageDates.set('/free-svg-icons', snapshot.generatedAt)
 knownPageDates.set('/icon-search', snapshot.generatedAt)
-knownPageDates.set('/logo-maker', '2026-08-17')
+knownPageDates.set('/logo-maker', '2026-12-04')
+knownPageDates.set('/framer-template', '2026-07-31')
 knownPageDates.set('/agents', '2026-08-15')
 knownPageDates.set('/docs/agents', '2026-08-15')
-knownPageDates.set('/mcp-server', '2026-08-15')
-knownPageDates.set('/directory', snapshot.generatedAt)
+knownPageDates.set('/directory', '2026-12-04')
 knownPageDates.set('/stats', '2026-05-18')
 knownPageDates.set('/licenses', '2026-05-20')
 knownPageDates.set('/about', '2026-07-24')
@@ -64,12 +68,19 @@ function entry(
 }
 
 export async function generateSitemaps() {
+  const iconChunks = Array.from({ length: TOTAL_ICON_SITEMAP_CHUNKS }, (_, i) => ({
+    id: `icons-${i + 1}`,
+  }))
+
   return [
     { id: 'core' },
     { id: 'categories' },
     { id: 'libraries' },
     { id: 'frameworks' },
     { id: 'plugins' },
+    { id: 'comparisons' },
+    { id: 'keywords' },
+    ...iconChunks,
   ]
 }
 
@@ -77,19 +88,31 @@ export default async function sitemap(
   props?: { id: Promise<string> } | { id: string }
 ): Promise<MetadataRoute.Sitemap> {
   const catalogModified = snapshot.generatedAt
-  const rawId = props && 'id' in props ? props.id : undefined
-  const sitemapId = rawId ? (typeof (rawId as any).then === 'function' ? await (rawId as Promise<string>) : (rawId as string)) : undefined
+  const sitemapId = await props?.id
+
+  function blogEntries() {
+    const posts = getBlogPosts()
+    const latestUpdate = posts.map((post) => post.updated).sort().at(-1)
+    return [
+      entry(blogPath(), latestUpdate),
+      ...posts.map((post) => ({
+        ...entry(blogPath(post.slug), post.updated),
+        images: [new URL(post.image, SITE_URL).href],
+      })),
+    ]
+  }
 
   if (sitemapId === 'core') {
     return [
+      ...blogEntries(),
       entry('/', knownPageDates.get('/'), 'daily', 1.0),
       entry('/free-svg-icons', catalogModified, 'daily', 0.9),
       entry('/icon-search', catalogModified, 'daily', 0.9),
       entry('/logo-maker', knownPageDates.get('/logo-maker'), 'weekly', 0.9),
+      entry('/framer-template', knownPageDates.get('/framer-template')),
       entry('/agents', knownPageDates.get('/agents'), 'weekly', 0.8),
       entry('/docs/agents', knownPageDates.get('/docs/agents'), 'weekly', 0.8),
-      entry('/mcp-server', knownPageDates.get('/mcp-server'), 'weekly', 0.8),
-      entry('/directory', catalogModified, 'weekly', 0.8),
+      entry('/directory', knownPageDates.get('/directory'), 'weekly', 0.8),
       entry('/stats', knownPageDates.get('/stats'), 'weekly', 0.75),
       entry('/licenses', knownPageDates.get('/licenses'), 'monthly', 0.7),
       entry('/about', knownPageDates.get('/about'), 'monthly', 0.5),
@@ -148,12 +171,35 @@ export default async function sitemap(
     )
   }
 
+  if (sitemapId === 'comparisons') {
+    return [
+      entry('/compare', '2026-09-27', 'weekly', 0.85),
+      ...COMPARISONS.map((comp) =>
+        entry(`/compare/${encodeURIComponent(comp.slug)}`, '2026-09-27', 'weekly', 0.8)
+      ),
+    ]
+  }
+
+  if (sitemapId === 'keywords') {
+    return KEYWORD_HUBS.map((hub) =>
+      entry(`/icons/search/${encodeURIComponent(hub.keyword)}`, catalogModified, 'weekly', 0.8)
+    )
+  }
+
+  if (sitemapId && sitemapId.startsWith('icons-')) {
+    const chunkNum = parseInt(sitemapId.replace('icons-', ''), 10)
+    const icons = getIconSitemapChunk(chunkNum)
+    return icons.map((item) => entry(item.path, item.lastModified, 'monthly', 0.6))
+  }
+
   // Fallback if sitemap() is called without ID (e.g. legacy flat sitemap)
   return [
+    ...blogEntries(),
     entry('/', knownPageDates.get('/'), 'daily', 1.0),
     entry('/free-svg-icons', catalogModified, 'daily', 0.9),
     entry('/icon-search', catalogModified, 'daily', 0.9),
     entry('/logo-maker', knownPageDates.get('/logo-maker'), 'weekly', 0.9),
+    entry('/framer-template', knownPageDates.get('/framer-template')),
     entry('/react-icons', knownPageDates.get('/react-icons'), 'weekly', 0.85),
     entry('/nextjs-icons', knownPageDates.get('/nextjs-icons'), 'weekly', 0.85),
     entry('/tailwind-icons', knownPageDates.get('/tailwind-icons'), 'weekly', 0.85),
@@ -162,8 +208,7 @@ export default async function sitemap(
     entry('/typescript-icons', knownPageDates.get('/typescript-icons'), 'weekly', 0.8),
     entry('/agents', knownPageDates.get('/agents'), 'weekly', 0.8),
     entry('/docs/agents', knownPageDates.get('/docs/agents'), 'weekly', 0.8),
-    entry('/mcp-server', knownPageDates.get('/mcp-server'), 'weekly', 0.8),
-    entry('/directory', catalogModified, 'weekly', 0.8),
+    entry('/directory', knownPageDates.get('/directory'), 'weekly', 0.8),
     entry('/stats', knownPageDates.get('/stats'), 'weekly', 0.75),
     entry('/licenses', knownPageDates.get('/licenses'), 'monthly', 0.7),
     entry('/figma-plugin', knownPageDates.get('/figma-plugin'), 'weekly', 0.8),
@@ -188,6 +233,13 @@ export default async function sitemap(
     entry('/contact', knownPageDates.get('/contact'), 'monthly', 0.5),
     entry('/privacy-policy', knownPageDates.get('/privacy-policy'), 'monthly', 0.3),
     entry('/terms', knownPageDates.get('/terms'), 'monthly', 0.3),
+    entry('/compare', '2026-09-27', 'weekly', 0.85),
+    ...COMPARISONS.map((comp) =>
+      entry(`/compare/${encodeURIComponent(comp.slug)}`, '2026-09-27', 'weekly', 0.8)
+    ),
+    ...KEYWORD_HUBS.map((hub) =>
+      entry(`/icons/search/${encodeURIComponent(hub.keyword)}`, catalogModified, 'weekly', 0.8)
+    ),
     entry('/categories', catalogModified, 'weekly', 0.9),
     ...CATEGORIES.map((cat) =>
       entry(`/categories/${encodeURIComponent(cat.slug)}`, catalogModified, 'weekly', 0.85)

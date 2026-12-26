@@ -5,7 +5,7 @@
   "steps": [
     {
       "step": "activatePlugin",
-      "pluginPath": "/wordpress/wp-content/plugins/iconsearch/iconsearch.php"
+      "pluginPath": "/wordpress/wp-content/plugins/iconsearch-studio-inline-svg-icons/iconsearch.php"
     }
   ]
 }

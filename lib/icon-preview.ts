@@ -133,6 +133,9 @@ export function getCleanSvgUrl(url: string, library: string): string {
 }
 
 export function getIconPreviewCandidates(icon: PreviewIcon): string[] {
+  if (icon.library === 'untitled-ui-icons') {
+    return nameVariants(icon.name).map((variant) => `/api/icon-preview/untitled-ui-icons/${encodeURIComponent(variant)}`)
+  }
   const urls: string[] = []
   const seen = new Set<string>()
   const variants = nameVariants(icon.name)

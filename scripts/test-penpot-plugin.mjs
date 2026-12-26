@@ -63,7 +63,7 @@ const production = runMainProcess(productionCode);
 assert.equal(production.calls.listeners, 1, "Main process registered duplicate listeners.");
 assert.equal(
   production.calls.opened[0][1],
-  "https://iconsearch.info/penpot/index.html",
+  "https://www.iconsearch.info/penpot/index.html",
   "Production UI URL is incorrect.",
 );
 
@@ -98,8 +98,9 @@ assert.equal(production.calls.close, 1);
 const local = runMainProcess(localCode);
 assert.equal(
   local.calls.opened[0][1],
-  "http://localhost:3000/penpot/index.html",
+  "http://localhost:3000/penpot/dev/index.html",
   "Local UI URL is incorrect.",
 );
+assert.equal(local.calls.opened[0][0], "IconSearch - Local Development");
 
 console.log("Penpot main-process tests passed (insert, reject, center, resize, local URL).");

@@ -85,7 +85,7 @@ export default function AgentGuidePage() {
           <GuideSection id="quickstart" number="01" title="Generate your private API key">
             <p>
               Requirements: Node.js 20 or newer, an MCP-capable Codex installation, and an IconSearch account.
-              First <Link href="/account#api-keys">generate an API key from your account</Link>. IconSearch shows the complete key only once and gives you a ready-to-copy setup command.
+              First <a href="/account#api-keys">generate an API key from your account</a>. IconSearch shows the complete key only once and gives you a ready-to-copy setup command.
             </p>
             <ol>
               <li>Sign in on the account page and press <strong>Generate API key</strong>.</li>

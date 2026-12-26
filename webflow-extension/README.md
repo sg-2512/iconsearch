@@ -93,7 +93,7 @@ inside the selected Webflow container.
 
 - Makes no IconSearch authentication or catalog request on extension load.
 - Starts IconSearch device pairing only after the user selects **Sign in with IconSearch**.
-- Builds the authorization URL locally as `https://iconsearch.info/connect?product=webflow&code=...`; server-supplied redirect URLs are not accepted.
+- Builds the authorization URL locally as `https://www.iconsearch.info/connect?product=webflow&code=...` and validates the URL before showing the approval link.
 - Searches only after the user submits the search form. The bearer value sent to IconSearch is an opaque IconSearch extension-session token, not a Webflow ID token.
 - Accepts SVGs only from the HTTPS IconSearch host allowlist and enforces a 1 MB response limit.
 - Removes scripts, external links, `image`, `feImage`, and `style` elements, inline style attributes, and non-fragment `url(...)` references before upload.

@@ -28,7 +28,7 @@ export function generateMetadata() {
     title: `IconSearch for Figma — 355k+ Free SVG Icons & UI Components Plugin (${year})`,
     description: `Install the live IconSearch Figma plugin to search, filter, and insert ${formattedIconCount} free SVG icons from ${NAMED_LIBRARY_COUNT} open-source libraries directly into your canvas.`,
     path: '/figma-plugin',
-    image: 'https://iconsearch.info/figma-plugin-thumbnail.png',
+    image: 'https://www.iconsearch.info/figma-plugin-thumbnail.png',
     imageAlt: 'IconSearch Figma plugin interface',
     imageWidth: 1920,
     imageHeight: 1080,

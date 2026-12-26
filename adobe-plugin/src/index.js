@@ -1,7 +1,5 @@
-const API_BASE = "https://iconsearch.info";
+const API_BASE = "https://www.iconsearch.info";
 const PRODUCT = "adobe";
-const SESSION_KEY = "iconsearch:adobe:session";
-const PENDING_KEY = "iconsearch:adobe:pending-device-code";
 const SDK_URL = "https://express.adobe.com/static/add-on-sdk/sdk.js";
 const DEFAULT_QUERY = "arrow";
 
@@ -43,8 +41,8 @@ const STYLES = [
 const state = {
   sdk: null,
   sdkReady: false,
-  session: readSession(),
-  pendingCode: readPendingCode(),
+  session: null,
+  pendingCode: "",
   pollTimer: null,
   icons: [],
   iconifySets: [],
@@ -88,14 +86,16 @@ const elements = {
 boot();
 
 async function boot() {
+  try {
+    window.localStorage.removeItem("iconsearch:adobe:session");
+    window.localStorage.removeItem("iconsearch:adobe:pending-device-code");
+  } catch {
+    // The host can disable browser storage.
+  }
   hydrateControls();
   bindEvents();
   updateAuthUI();
   await initializeAdobeSdk();
-
-  if (state.session?.token) {
-    await searchIcons();
-  }
 }
 
 async function initializeAdobeSdk() {
@@ -273,44 +273,21 @@ async function startAuthDevice() {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "Could not start sign-in.");
 
-    savePendingCode(data.deviceCode);
-    state.pendingCode = data.deviceCode;
-
-    const uri = data.verificationUriComplete || `${API_BASE}/connect?product=${PRODUCT}&code=${data.deviceCode}`;
     const userCode = data.userCode || "";
-
-    elements.authStatusText.innerHTML = `
-      <div style="margin-top:12px;padding:14px;background:#f8fafc;border-radius:12px;border:1px solid #cbd5e1;text-align:center;">
-        <p style="margin:0 0 4px 0;font-size:11px;color:#64748b;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;">PAIRING CODE</p>
-        <div style="font-size:24px;font-weight:900;letter-spacing:0.15em;color:#2563eb;margin-bottom:10px;">${userCode}</div>
-        
-        <label style="display:block;text-align:left;font-size:11px;font-weight:700;color:#64748b;margin-bottom:4px;">Sign-In Link:</label>
-        <input id="connectUrlInput" type="text" readonly value="${uri}" style="width:100%;height:34px;border:1px solid #cbd5e1;border-radius:6px;padding:0 8px;font-size:11px;background:#ffffff;color:#0f172a;margin-bottom:8px;" />
-
-        <button id="copyBtn" type="button" class="primary-button wide" style="background:#2563eb;color:#ffffff;">Copy Link &amp; Open New Tab</button>
-        <p id="copyStatus" style="margin:6px 0 0 0;font-size:11px;color:#15803d;display:none;font-weight:700;">✅ Copied! Paste in new browser tab to approve.</p>
-      </div>
-    `;
-
-    const copyBtn = document.getElementById("copyBtn");
-    const inputEl = document.getElementById("connectUrlInput");
-
-    if (inputEl) {
-      inputEl.onclick = () => inputEl.select();
+    if (!/^[\w-]{43}$/.test(data.deviceCode || "") || !/^icu_[\w-]{22}$/.test(userCode)) {
+      throw new Error("The sign-in service returned an invalid response.");
     }
-
-    if (copyBtn && inputEl) {
-      copyBtn.onclick = async () => {
-        inputEl.select();
-        try {
-          await navigator.clipboard.writeText(uri);
-          const copyStatus = document.getElementById("copyStatus");
-          if (copyStatus) copyStatus.style.display = "block";
-        } catch {
-          document.execCommand("copy");
-        }
-      };
-    }
+    state.pendingCode = data.deviceCode;
+    const url = new URL("/connect", API_BASE);
+    url.searchParams.set("product", PRODUCT);
+    url.searchParams.set("userCode", userCode);
+    const approve = document.createElement("a");
+    approve.className = "primary-button wide";
+    approve.href = url.href;
+    approve.target = "_blank";
+    approve.rel = "noopener noreferrer";
+    approve.textContent = "Approve in browser";
+    elements.authStatusText.replaceChildren(approve);
 
     startPollTimer();
   } catch (err) {
@@ -332,14 +309,16 @@ function startPollTimer() {
       const data = await res.json();
       if (res.ok && data.status === "authorized" && data.token) {
         clearInterval(state.pollTimer);
-        clearPendingCode();
         state.pendingCode = "";
         const sess = { token: data.token, savedAt: new Date().toISOString() };
-        saveSession(sess);
         state.session = sess;
         updateAuthUI();
         setStatus("IconSearch connected.", "success");
         await searchIcons();
+      } else if (["invalid", "expired", "consumed"].includes(data.status)) {
+        clearInterval(state.pollTimer);
+        state.pendingCode = "";
+        elements.authStatusText.textContent = "The link expired. Start sign-in again.";
       }
     } catch {
       // Ignore transient polling errors
@@ -347,8 +326,16 @@ function startPollTimer() {
   }, 3000);
 }
 
-function signOut() {
-  clearSession();
+async function signOut() {
+  try {
+    const response = await fetch(API_BASE + "/api/device/revoke", {
+      method: "POST", redirect: "error", headers: { Authorization: "Bearer " + state.session.token },
+    });
+    if (!response.ok && response.status !== 401) throw new Error("Revoke failed");
+  } catch {
+    setStatus("Could not sign out. Check your connection and try again.", "error");
+    return;
+  }
   state.session = null;
   state.pendingCode = "";
   clearInterval(state.pollTimer);
@@ -435,16 +422,10 @@ function normalizeIcon(item) {
   if (!item || typeof item !== "object") return null;
   const name = item.name || "";
   const library = item.library || "";
-  const rawSvgUrl = item.svgUrl || "";
-  if (!name || !library || !rawSvgUrl) return null;
-
-  const absoluteSvgUrl = rawSvgUrl.startsWith("/") ? `${API_BASE}${rawSvgUrl}` : rawSvgUrl;
-
-  const previewUrls = Array.isArray(item.previewUrls)
-    ? item.previewUrls
-        .map((url) => (typeof url === "string" && url.startsWith("/") ? `${API_BASE}${url}` : url))
-        .filter((url) => typeof url === "string" && /^https?:\/\//.test(url))
-    : [absoluteSvgUrl];
+  if (!/^[a-z\d][a-z\d._-]{0,119}$/i.test(name) || !/^[a-z\d][a-z\d._-]{0,119}$/i.test(library)) return null;
+  const exportAllowed = item.exportAllowed !== false;
+  const assetPath = exportAllowed ? "svg" : "icon-preview";
+  const svgUrl = new URL("/api/" + assetPath + "/" + encodeURIComponent(library) + "/" + encodeURIComponent(name), API_BASE).href;
 
   return {
     id: item.id || `${library}-${name}`,
@@ -453,8 +434,8 @@ function normalizeIcon(item) {
     library,
     libraryName: item.libraryName || formatIconTitle(library),
     license: item.license || "Open-source",
-    svgUrl: previewUrls[0] || absoluteSvgUrl,
-    previewUrls,
+    svgUrl,
+    exportAllowed,
   };
 }
 
@@ -467,23 +448,23 @@ function updateSelectedPreview() {
   if (!icon) {
     elements.selectedName.textContent = "No icon selected";
     elements.selectedDetails.textContent = "Search and select an icon";
-    elements.selectedPreview.innerHTML = "";
+    elements.selectedPreview.replaceChildren();
     elements.insertButton.disabled = true;
     return;
   }
 
   elements.selectedName.textContent = icon.displayName;
   elements.selectedDetails.textContent = `${icon.libraryName} · ${icon.license}`;
-  elements.insertButton.disabled = false;
-
-  fetchSvg(icon)
-    .then((svg) => {
-      const styled = styleSvg(svg, state.color, state.size);
-      elements.selectedPreview.innerHTML = styled;
-    })
-    .catch(() => {
-      elements.selectedPreview.innerHTML = `<img src="${icon.svgUrl}" alt="" />`;
-    });
+  elements.insertButton.disabled = !icon.exportAllowed;
+  const image = document.createElement("img");
+  const preview = new URL(icon.svgUrl);
+  if (icon.exportAllowed) {
+    preview.searchParams.set("color", state.color);
+    preview.searchParams.set("width", String(state.size));
+  }
+  image.src = preview.href;
+  image.alt = "";
+  elements.selectedPreview.replaceChildren(image);
 }
 
 function renderLoading() {
@@ -597,9 +578,31 @@ async function insertIcon(icon) {
 
 async function fetchSvg(icon) {
   if (state.svgCache.has(icon.id)) return state.svgCache.get(icon.id);
-  const res = await fetch(icon.svgUrl);
-  if (!res.ok) throw new Error("Could not fetch SVG markup.");
-  const text = await res.text();
+  if (!icon.exportAllowed) throw new Error("This icon is available for preview only.");
+  const res = await fetch(icon.svgUrl, { redirect: "error", signal: AbortSignal.timeout(10_000) });
+  if (!res.ok || !res.headers.get("content-type")?.startsWith("image/svg+xml") || !res.body) {
+    throw new Error("Could not fetch SVG markup.");
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  let bytes = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytes += value.byteLength;
+      if (bytes > 512 * 1024) {
+        await reader.cancel();
+        throw new Error("The SVG response is too large.");
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    text += decoder.decode();
+  } finally {
+    reader.releaseLock();
+  }
+  if (!/^<svg\b/.test(text)) throw new Error("The SVG response was invalid.");
   state.svgCache.set(icon.id, text);
   return text;
 }
@@ -639,34 +642,4 @@ function formatIconifyTitle(id) {
 function setStatus(text, type = "info") {
   elements.statusBar.textContent = text;
   elements.statusBar.className = `status-bar is-${type}`;
-}
-
-function readSession() {
-  try {
-    const val = localStorage.getItem(SESSION_KEY);
-    return val ? JSON.parse(val) : null;
-  } catch {
-    return null;
-  }
-}
-
-function saveSession(sess) {
-  localStorage.setItem(SESSION_KEY, JSON.stringify(sess));
-}
-
-function clearSession() {
-  localStorage.removeItem(SESSION_KEY);
-  localStorage.removeItem(PENDING_KEY);
-}
-
-function readPendingCode() {
-  return localStorage.getItem(PENDING_KEY) || "";
-}
-
-function savePendingCode(code) {
-  localStorage.setItem(PENDING_KEY, code);
-}
-
-function clearPendingCode() {
-  localStorage.removeItem(PENDING_KEY);
 }

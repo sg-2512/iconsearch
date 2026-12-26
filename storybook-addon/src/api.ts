@@ -38,6 +38,15 @@ export async function finishSignIn(deviceCode: string): Promise<StoredSession | 
   };
 }
 
+export async function revokeSession(token: string) {
+  const response = await fetch(`${API_BASE}/api/device/revoke`, {
+    method: "POST",
+    redirect: "error",
+    headers: { authorization: `Bearer ${token}` },
+  });
+  if (!response.ok && response.status !== 401) throw new Error("Could not sign out. Try again.");
+}
+
 export async function searchIcons({
   token,
   query,

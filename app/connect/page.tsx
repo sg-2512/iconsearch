@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 type ConnectPageProps = {
   searchParams: Promise<{
     product?: string | string[]
-    code?: string | string[]
+    userCode?: string | string[]
     authError?: string | string[]
   }>
 }
@@ -20,7 +20,7 @@ export default async function ConnectPage({ searchParams }: ConnectPageProps) {
   return (
     <ConnectClient
       product={typeof params.product === 'string' ? params.product : ''}
-      code={typeof params.code === 'string' ? params.code : ''}
+      userCode={typeof params.userCode === 'string' ? params.userCode : ''}
       authError={typeof params.authError === 'string' ? params.authError : ''}
     />
   )

@@ -5,7 +5,7 @@ const os = require("node:os");
 const path = require("node:path");
 
 const PRODUCT = "tailwind";
-const DEFAULT_API_BASE_URL = "https://iconsearch.info";
+const DEFAULT_API_BASE_URL = "https://www.iconsearch.info";
 const MIN_TOKEN_LENGTH = 32;
 
 function getConfigDirectory() {
@@ -28,10 +28,13 @@ function getApiBaseUrl(value) {
 
   try {
     const url = new URL(raw);
-    if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("Unsupported protocol.");
+    const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+    if (url.protocol !== "https:" && !(url.protocol === "http:" && local)) throw new Error("Unsupported protocol.");
+    if (url.username || url.password) throw new Error("Credentials in API URL.");
+    if (url.origin === "https://iconsearch.info") url.hostname = "www.iconsearch.info";
     return url.toString().replace(/\/+$/, "");
   } catch {
-    throw new Error("ICONSEARCH_API_URL must be a valid HTTP or HTTPS URL.");
+    throw new Error("ICONSEARCH_API_URL must use HTTPS or a local development address.");
   }
 }
 

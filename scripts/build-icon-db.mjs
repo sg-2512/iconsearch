@@ -806,8 +806,8 @@ try {
   const untitledDir = findDir(['node_modules/@untitledui/icons/dist'])
 
   if (untitledDir) {
-    const publicUntitledDir = join(root, 'public/untitled-ui-icons')
-    mkdirSync(publicUntitledDir, { recursive: true })
+    const untitledPreviewDir = join(root, 'data/untitled-ui-icons')
+    mkdirSync(untitledPreviewDir, { recursive: true })
 
     const files = readdirSync(untitledDir)
       .filter(f => f.endsWith('.mjs') && f !== 'index.mjs')
@@ -827,7 +827,7 @@ try {
       ))
       if (!/^<svg\b/i.test(svg)) continue
 
-      writeFileSync(join(publicUntitledDir, `${name}.svg`), svg)
+      writeFileSync(join(untitledPreviewDir, `${name}.svg`), svg)
 
       output.push({
         id: `untitled-ui-${name}`,
@@ -840,7 +840,7 @@ try {
         tags: [...toTags(name), 'untitled', 'ui', 'design', 'system', 'saas', 'dashboard', 'product', 'interface'],
         reactImport: `import { ${componentName} } from '@untitledui/icons'`,
         reactUsage: `<${componentName} size={24} color="currentColor" />`,
-        svgUrl: `https://iconsearch.info/untitled-ui-icons/${name}.svg`,
+        svgUrl: `/api/icon-preview/untitled-ui-icons/${name}`,
       })
       untitledCount++
     }

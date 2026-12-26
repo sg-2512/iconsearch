@@ -14,7 +14,7 @@ import { auditProjectIcons } from './project/audit.js'
 import { readProjectManifest } from './project/manifest.js'
 import { resolveProjectRoot } from './project/root.js'
 import { saveProjectIcon } from './project/store.js'
-import { getSession, removeSession, saveSession } from './session.js'
+import { getSession, getStoredSession, removeSession, saveSession } from './session.js'
 
 const PRODUCT = 'mcp'
 const DEFAULT_LIMIT = 12
@@ -27,7 +27,7 @@ const projectRootSchema = z.string().trim().max(2_048).optional()
 
 export function createIconSearchServer() {
   const server = new McpServer(
-    { name: 'iconsearch', version: '0.2.0' },
+    { name: 'iconsearch', version: '0.3.0' },
     {
       instructions:
         'Before choosing new icons, call iconsearch_get_project_icons to read the project style and approved semantic assignments. Search by UI intent, retrieve exact metadata, and use iconsearch_save_project_icon only when the user wants a repository change. Saving writes only iconsearch.json and .iconsearch/icons inside the validated project root. Run iconsearch_audit_project_icons before shipping. Search and retrieval require a connected IconSearch account.',
@@ -41,6 +41,7 @@ export function createIconSearchServer() {
 }
 
 function registerAuthenticationTools(server: McpServer) {
+  let pending: { code: string; expiresAt: number } | undefined
   server.registerTool(
     'iconsearch_start_sign_in',
     {
@@ -53,12 +54,21 @@ function registerAuthenticationTools(server: McpServer) {
     },
     async ({ clientName }) => {
       const payload = await postJson(`${getApiBase()}/api/device/start`, { product: PRODUCT, clientName })
+      const verificationUrl = new URL('/connect', getApiBase())
+      const userCode = stringFrom(payload.userCode)
+      const pollCode = stringFrom(payload.deviceCode)
+      if (!/^icu_[\w-]{22}$/.test(userCode) || !/^[\w-]{43}$/.test(pollCode)) {
+        throw new Error('The IconSearch sign-in response was invalid.')
+      }
+      const expiresIn = numberFrom(payload.expiresIn, 600)
+      pending = { code: pollCode, expiresAt: Date.now() + expiresIn * 1000 }
+      verificationUrl.searchParams.set('product', PRODUCT)
+      verificationUrl.searchParams.set('userCode', userCode)
       return jsonContent({
-        verificationUrl: stringFrom(payload.verificationUriComplete),
-        deviceCode: stringFrom(payload.deviceCode),
-        expiresIn: numberFrom(payload.expiresIn, 1_800),
+        verificationUrl: verificationUrl.toString(),
+        expiresIn,
         interval: numberFrom(payload.interval, 3),
-        nextStep: 'Open verificationUrl, approve access, then call iconsearch_finish_sign_in with deviceCode.',
+        nextStep: 'Open verificationUrl, approve access, then call iconsearch_finish_sign_in.',
       })
     },
   )
@@ -68,11 +78,16 @@ function registerAuthenticationTools(server: McpServer) {
     {
       title: 'Finish IconSearch Sign-In',
       description: 'Check an approved device code once and securely store the local MCP session.',
-      inputSchema: { deviceCode: z.string().trim().min(20).max(256) },
+      inputSchema: {},
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     },
-    async ({ deviceCode }) => {
-      const payload = await postJson(`${getApiBase()}/api/device/status`, { deviceCode })
+    async () => {
+      if (!pending || pending.expiresAt <= Date.now()) {
+        pending = undefined
+        throw new Error('Start a new IconSearch sign-in to continue.')
+      }
+      const challenge = pending
+      const payload = await postJson(`${getApiBase()}/api/device/status`, { deviceCode: challenge.code })
       const status = stringFrom(payload.status)
       if (status !== 'authorized') {
         return jsonContent({ status, message: 'Approval is not complete yet. Try again after approving the browser link.' })
@@ -81,6 +96,7 @@ function registerAuthenticationTools(server: McpServer) {
       const token = stringFrom(payload.token)
       if (!token) throw new Error('The approved IconSearch session did not include a token.')
       await saveSession({ token, access: asRecord(payload.access), savedAt: new Date().toISOString() })
+      if (pending === challenge) pending = undefined
       return jsonContent({ status: 'connected', product: PRODUCT, access: asRecord(payload.access) })
     },
   )
@@ -107,11 +123,20 @@ function registerAuthenticationTools(server: McpServer) {
     'iconsearch_sign_out',
     {
       title: 'Sign Out of IconSearch',
-      description: 'Remove the locally stored MCP session. Environment-provided tokens are not changed.',
+      description: 'Revoke and remove the locally stored MCP session.',
       inputSchema: {},
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
     async () => {
+      pending = undefined
+      const session = await getStoredSession()
+      if (session) {
+        const response = await fetch(`${getApiBase()}/api/device/revoke`, {
+          method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15_000),
+          headers: { authorization: `Bearer ${session.token}` },
+        })
+        if (!response.ok && response.status !== 401) throw new Error('Could not revoke the IconSearch session. Try again.')
+      }
       await removeSession()
       return textContent('Removed the local IconSearch MCP session.')
     },

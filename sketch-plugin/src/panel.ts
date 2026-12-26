@@ -1,7 +1,8 @@
 import { isSafeHex, normalizeHttpsUrl, sanitizeSvg, styleSvg } from "./svg";
 import type { InsertPayload, InsertPlacement } from "./native";
 
-const SEARCH_ENDPOINT = "https://iconsearch.info/api/extension/icon-search";
+const API_BASE = "https://www.iconsearch.info";
+const SEARCH_ENDPOINT = API_BASE + "/api/extension/icon-search";
 const DEFAULT_QUERY = "arrow";
 const SEARCH_LIMIT = 80;
 const RECENT_KEY = "iconsearch.sketch.recents.v1";
@@ -151,7 +152,18 @@ function showApp(): void {
   elements.appShell.classList.remove("hidden");
 }
 
-function signOut(): void {
+async function signOut(): Promise<void> {
+  if (state.token) {
+    try {
+      const response = await fetch(API_BASE + "/api/device/revoke", {
+        method: "POST", redirect: "error", headers: { Authorization: "Bearer " + state.token },
+      });
+      if (!response.ok && response.status !== 401) throw new Error("Revoke failed");
+    } catch {
+      setStatus("Could not sign out. Check your connection and try again.", "error");
+      return;
+    }
+  }
   state.token = "";
   state.pendingCode = "";
   window.clearInterval(state.pollTimer);
@@ -307,7 +319,7 @@ function scheduleSearch(): void {
 async function startAuth(): Promise<void> {
   elements.authStatusBox.innerHTML = '<p style="color:var(--muted);font-size:11px;">Requesting sign-in code...</p>';
   try {
-    const res = await fetch("https://iconsearch.info/api/device/start", {
+    const res = await fetch(API_BASE + "/api/device/start", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ product: "sketch", clientName: "Sketch Plugin" })
@@ -316,8 +328,14 @@ async function startAuth(): Promise<void> {
     if (!res.ok) throw new Error(String(data.error || "Failed to start device auth."));
 
     state.pendingCode = String(data.deviceCode || "");
-    const uri = String(data.verificationUriComplete || ("https://iconsearch.info/connect?product=sketch&code=" + state.pendingCode));
     const userCode = String(data.userCode || "");
+    if (!/^[\w-]{43}$/.test(state.pendingCode) || !/^icu_[\w-]{22}$/.test(userCode)) {
+      throw new Error("The sign-in service returned an invalid response.");
+    }
+    const approval = new URL("/connect", API_BASE);
+    approval.searchParams.set("product", "sketch");
+    approval.searchParams.set("userCode", userCode);
+    const uri = approval.href;
 
     elements.authStatusBox.innerHTML = `
       <div style="margin-top:12px;padding:12px;background:var(--surface-subtle);border-radius:10px;border:1px solid var(--line);">
@@ -354,7 +372,7 @@ async function startAuth(): Promise<void> {
 async function pollAuthStatus(): Promise<void> {
   if (!state.pendingCode) return;
   try {
-    const res = await fetch("https://iconsearch.info/api/device/status", {
+    const res = await fetch(API_BASE + "/api/device/status", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ deviceCode: state.pendingCode })
@@ -405,7 +423,7 @@ async function searchIcons(isNewSearch = true): Promise<void> {
       signal: controller.signal,
     });
     if (response.status === 401) {
-      signOut();
+      await signOut();
       return;
     }
     if (!response.ok) throw new Error(`IconSearch returned ${response.status}.`);

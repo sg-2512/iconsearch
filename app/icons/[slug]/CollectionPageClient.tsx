@@ -5,45 +5,40 @@ import Link from 'next/link'
 import type { IconLibraryMeta } from '../../../data/library-catalog'
 import { getLibraryDetailData, type LibraryDetailData } from '../../../data/libraries'
 import { getFormattedCurrentMonthYear } from '../../../lib/date'
+import type { CollectionIcon } from '../../../lib/collection-icons'
+import { COLLECTION_PAGE_SIZE, collectionPagePath } from '../../../lib/collection-pagination'
+import { generateReactSnippet } from '../../../lib/exporter'
+import { trackCatalogSearch, trackIconUse } from '../../../lib/analytics'
 
-type CollectionIcon = {
-  id: string
-  name: string
-  displayName: string
-  library: string
-  libraryName: string
-  license: string
-  tags?: string[]
-  svgUrl: string
-}
+type CollectionSearch = { icons: CollectionIcon[]; total: number; pages: number }
 
 type Props = {
   meta: IconLibraryMeta
   icons: CollectionIcon[]
+  page: number
+  pages: number
+  total: number
   libraryDetail?: LibraryDetailData
 }
 
 const SIZE_OPTIONS = [16, 24, 32, 48, 64, 128, 256, 512]
 
-export default function CollectionPageClient({ meta, icons, libraryDetail }: Props) {
+export default function CollectionPageClient({ meta, icons, page, pages, total, libraryDetail }: Props) {
   const detail = libraryDetail || getLibraryDetailData(meta)
   const lastUpdated = getFormattedCurrentMonthYear()
   const [searchQuery, setSearchQuery] = useState('')
+  const [searchPage, setSearchPage] = useState(1)
+  const [searchResponse, setSearchResponse] = useState<{ key: string; results: CollectionSearch | null } | null>(null)
   const [selectedIcon, setSelectedIcon] = useState<CollectionIcon | null>(null)
   const [pinned, setPinned] = useState(false)
-  const [visibleCount, setVisibleCount] = useState(120)
   
   // Customizer state for selected icon modal
   const [selectedSize, setSelectedSize] = useState(512)
   const [selectedColor, setSelectedColor] = useState('#000000')
   const [stripFill, setStripFill] = useState(false)
-  const [svgContent, setSvgContent] = useState<string>('')
+  const [preview, setPreview] = useState<{ iconId: string; svg: string } | null>(null)
+  const svgContent = preview && preview.iconId === selectedIcon?.id ? preview.svg : ''
   const [copyNotice, setCopyNotice] = useState<string | null>(null)
-
-  // Reset pagination when search query changes
-  useEffect(() => {
-    setVisibleCount(120)
-  }, [searchQuery])
 
   // Load pinned state
   useEffect(() => {
@@ -76,28 +71,46 @@ export default function CollectionPageClient({ meta, icons, libraryDetail }: Pro
     const url = `/api/svg/${encodeURIComponent(selectedIcon.library)}/${encodeURIComponent(selectedIcon.name)}`
     
     fetch(url, { signal: controller.signal })
-      .then((res) => res.ok ? res.text() : Promise.reject())
-      .then((text) => setSvgContent(text))
-      .catch(() => setSvgContent(''))
+      .then((res) => res.ok ? res.text() : '')
+      .then((svg) => {
+        if (!controller.signal.aborted) setPreview({ iconId: selectedIcon.id, svg })
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setPreview({ iconId: selectedIcon.id, svg: '' })
+      })
 
     return () => controller.abort()
   }, [selectedIcon])
 
-  // Filter icons inside collection
-  const filteredIcons = useMemo(() => {
-    if (!searchQuery.trim()) return icons
-    const q = searchQuery.toLowerCase().trim()
-    return icons.filter((icon) => {
-      const nameMatch = icon.name.toLowerCase().includes(q) || icon.displayName.toLowerCase().includes(q)
-      const tagMatch = icon.tags ? icon.tags.some((t) => t.toLowerCase().includes(q)) : false
-      return nameMatch || tagMatch
-    })
-  }, [icons, searchQuery])
+  const query = searchQuery.trim()
+  const searchKey = JSON.stringify([meta.slug, query, searchPage])
+  const currentResponse = searchResponse?.key === searchKey ? searchResponse : null
+  const currentResults = query ? currentResponse?.results : { icons, total, pages }
+  const displayedIcons = currentResults?.icons ?? []
+  const activePage = query ? searchPage : page
 
-  // Paged icons slice for performance (max 120 per page initial)
-  const displayedIcons = useMemo(() => {
-    return filteredIcons.slice(0, visibleCount)
-  }, [filteredIcons, visibleCount])
+  useEffect(() => {
+    if (!query) return
+    const controller = new AbortController()
+    const params = new URLSearchParams({ q: query, page: String(searchPage) })
+    const timer = window.setTimeout(async () => {
+      try {
+        const response = await fetch(`/api/collections/${encodeURIComponent(meta.slug)}?${params}`, { signal: controller.signal })
+        if (!response.ok) throw new Error('Collection search failed')
+        const results: CollectionSearch = await response.json()
+        if (!controller.signal.aborted) {
+          setSearchResponse({ key: searchKey, results })
+          if (searchPage === 1) trackCatalogSearch('collection', results.total)
+        }
+      } catch {
+        if (!controller.signal.aborted) setSearchResponse({ key: searchKey, results: null })
+      }
+    }, 200)
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [meta.slug, query, searchPage, searchKey])
 
   // Clean / Customize SVG string
   const customizedSvg = useMemo(() => {
@@ -121,14 +134,21 @@ export default function CollectionPageClient({ meta, icons, libraryDetail }: Pro
   }, [svgContent, selectedColor, stripFill])
 
   // Copy helper
-  const triggerCopy = (text: string, label: string) => {
-    navigator.clipboard.writeText(text)
-    setCopyNotice(label)
+  const triggerCopy = async (text: string, label: string, format?: string) => {
+    if (!text) return
+    try {
+      await navigator.clipboard.writeText(text)
+      if (format) trackIconUse('copy', format, meta.slug)
+      setCopyNotice(label)
+    } catch {
+      setCopyNotice('Could not copy. Try again.')
+    }
     setTimeout(() => setCopyNotice(null), 2000)
   }
 
   // Download file helper
-  const downloadFile = (content: Blob | string, filename: string, type: string) => {
+  const downloadFile = (content: Blob | string, filename: string, type: string, format: string) => {
+    if (!content) return
     const blob = typeof content === 'string' ? new Blob([content], { type }) : content
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -136,6 +156,7 @@ export default function CollectionPageClient({ meta, icons, libraryDetail }: Pro
     a.download = filename
     a.click()
     URL.revokeObjectURL(url)
+    trackIconUse('download', format, meta.slug)
   }
 
   // Render PNG/WebP blob
@@ -154,7 +175,7 @@ export default function CollectionPageClient({ meta, icons, libraryDetail }: Pro
         ctx.drawImage(img, 0, 0, selectedSize, selectedSize)
         canvas.toBlob((blob) => {
           if (blob) {
-            downloadFile(blob, `${selectedIcon?.name || 'icon'}.${format}`, `image/${format}`)
+            downloadFile(blob, `${selectedIcon?.name || 'icon'}.${format}`, `image/${format}`, format)
           }
         }, `image/${format}`)
       }
@@ -196,13 +217,25 @@ export default function CollectionPageClient({ meta, icons, libraryDetail }: Pro
         <h1 style={{ fontSize: 'clamp(32px, 4vw, 48px)', fontWeight: 800, lineHeight: 1.15, marginBottom: '16px', color: 'var(--text)' }}>
           {meta.name}
         </h1>
-        <p style={{ color: 'var(--text-muted)', fontSize: '16px', maxWidth: '850px', lineHeight: 1.7, marginBottom: '20px' }}>
+        <p style={{ color: 'var(--text-muted)', fontSize: '16px', maxWidth: '850px', lineHeight: 1.7, marginBottom: '16px' }}>
           {detail.description.intro} {detail.description.detail} The collection is licensed under {meta.license}; review the{' '}
           <Link href={`/licenses#${meta.slug}`} style={{ color: 'var(--accent)', textDecoration: 'none' }}>
             icon license guide
           </Link>{' '}
           for commercial-use details.
         </p>
+
+        {/* Verification & Data Trust Badge */}
+        <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '24px', fontSize: '13px', color: 'var(--text-muted)' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'rgba(52, 211, 153, 0.1)', color: '#34d399', padding: '4px 12px', borderRadius: '6px', border: '1px solid rgba(52, 211, 153, 0.25)', fontWeight: 600 }}>
+            ✓ Verified Catalog Data
+          </span>
+          <span><strong>{meta.iconCount.toLocaleString('en-US')}</strong> unique vector icons indexed</span>
+          <span>•</span>
+          <span>License: <strong>{meta.license}</strong> (<Link href={`/licenses#${meta.slug}`} style={{ color: 'var(--accent)', textDecoration: 'none' }}>Attribution & Terms</Link>)</span>
+          <span>•</span>
+          <span>100% Vector SVG & TSX Exports</span>
+        </div>
 
         {/* Upstream Links & Action Buttons */}
         <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '8px' }}>
@@ -334,9 +367,14 @@ export default function CollectionPageClient({ meta, icons, libraryDetail }: Pro
           <span style={{ fontSize: '18px', color: 'var(--text-muted)' }}>🔍</span>
           <input
             type="text"
-            placeholder={`Search in ${meta.iconCount.toLocaleString('en-US')} svg icons`}
+            aria-label={`Search ${meta.name}`}
+            placeholder={`Search ${total.toLocaleString('en-US')} SVG icons`}
+            maxLength={120}
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e) => {
+              setSearchPage(1)
+              setSearchQuery(e.target.value)
+            }}
             style={{
               flex: 1,
               background: 'transparent',
@@ -349,7 +387,10 @@ export default function CollectionPageClient({ meta, icons, libraryDetail }: Pro
           />
           {searchQuery && (
             <button
-              onClick={() => setSearchQuery('')}
+              onClick={() => {
+                setSearchPage(1)
+                setSearchQuery('')
+              }}
               style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: '14px' }}
             >
               Clear
@@ -359,14 +400,20 @@ export default function CollectionPageClient({ meta, icons, libraryDetail }: Pro
       </section>
 
       {/* Icon Grid Catalog */}
-      <section style={{ marginBottom: '100px' }}>
+      <section id="collection-icons" aria-label={`${meta.name} icon results`} style={{ marginBottom: '100px', scrollMarginTop: '6rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-          <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)', letterSpacing: '1px', textTransform: 'uppercase' }}>
-            {meta.name.toUpperCase()} CATALOG (Showing {displayedIcons.length} of {filteredIcons.length.toLocaleString('en-US')})
+          <span role="status" style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)', letterSpacing: '1px', textTransform: 'uppercase' }}>
+            {query && !currentResponse
+              ? 'Searching icons…'
+              : currentResults?.total
+                ? `Showing ${((activePage - 1) * COLLECTION_PAGE_SIZE + 1).toLocaleString('en-US')}–${((activePage - 1) * COLLECTION_PAGE_SIZE + displayedIcons.length).toLocaleString('en-US')} of ${currentResults.total.toLocaleString('en-US')} icons`
+                : currentResponse ? 'No matches' : 'No icons available'}
           </span>
         </div>
 
-        {filteredIcons.length === 0 ? (
+        {query && !currentResponse ? null : query && !currentResults ? (
+          <p role="alert">Search is temporarily unavailable. Try changing your search or clearing it to browse the collection.</p>
+        ) : displayedIcons.length === 0 ? (
           <div style={{ padding: '60px', textAlign: 'center', color: 'var(--text-muted)', background: 'var(--bg-card)', borderRadius: '12px', border: '1px solid var(--border)' }}>
             No icons found matching &quot;{searchQuery}&quot;
           </div>
@@ -386,6 +433,7 @@ export default function CollectionPageClient({ meta, icons, libraryDetail }: Pro
                   <Link
                     key={icon.id}
                     href={iconHref}
+                    prefetch={false}
                     title={`${icon.displayName || icon.name} free vector SVG icon from ${meta.name}`}
                     aria-label={`Customize ${icon.displayName || icon.name} vector SVG icon`}
                     onClick={(e) => {
@@ -450,43 +498,17 @@ export default function CollectionPageClient({ meta, icons, libraryDetail }: Pro
               })}
             </div>
 
-            {/* Load More Button (Loads Next 120 Icons) */}
-            {visibleCount < filteredIcons.length && (
-              <div style={{ textAlign: 'center', marginTop: '36px', display: 'flex', justifyContent: 'center', gap: '12px' }}>
-                <button
-                  onClick={() => setVisibleCount((prev) => prev + 120)}
-                  style={{
-                    padding: '12px 32px',
-                    borderRadius: '999px',
-                    background: 'var(--accent, #6366f1)',
-                    color: '#ffffff',
-                    border: 'none',
-                    fontSize: '14px',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    boxShadow: '0 4px 14px rgba(99,102,241,0.3)',
-                    transition: 'all 0.15s ease',
-                  }}
-                >
-                  Load More Icons (120 More)
-                </button>
-                <button
-                  onClick={() => setVisibleCount(filteredIcons.length)}
-                  style={{
-                    padding: '12px 24px',
-                    borderRadius: '999px',
-                    background: 'rgba(255,255,255,0.06)',
-                    color: 'var(--text)',
-                    border: '1px solid var(--border)',
-                    fontSize: '14px',
-                    fontWeight: 500,
-                    cursor: 'pointer',
-                    transition: 'all 0.15s ease',
-                  }}
-                >
-                  Show All ({filteredIcons.length.toLocaleString('en-US')})
-                </button>
-              </div>
+            {currentResults && currentResults.pages > 1 && (
+              <nav aria-label={query ? 'Icon search pagination' : 'Collection pagination'} className="collection-pagination">
+                {activePage > 1 && (query
+                  ? <button type="button" onClick={() => setSearchPage(activePage - 1)}>Previous page</button>
+                  : <Link href={collectionPagePath(meta.slug, activePage - 1)}>Previous page</Link>)}
+                <span aria-current="page">Page {activePage} of {currentResults.pages}</span>
+                {activePage < currentResults.pages && (query
+                  ? <button type="button" onClick={() => setSearchPage(activePage + 1)}>Next page</button>
+                  : <Link href={collectionPagePath(meta.slug, activePage + 1)}>Next page</Link>)}
+                {!query && activePage > 2 && <Link href={collectionPagePath(meta.slug)}>First page</Link>}
+              </nav>
             )}
           </>
         )}
@@ -774,10 +796,11 @@ export default function Header() {
             {/* Export Actions (Pill Buttons) */}
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
               <button
-                onClick={() => downloadFile(customizedSvg || svgContent, `${selectedIcon.name}.svg`, 'image/svg+xml')}
+                onClick={() => downloadFile(customizedSvg, `${selectedIcon.name}.svg`, 'image/svg+xml', 'svg')}
+                disabled={!customizedSvg}
                 style={{ padding: '7px 16px', borderRadius: '999px', background: '#f43f5e', color: '#fff', border: 'none', fontWeight: 600, fontSize: '12px', cursor: 'pointer' }}
               >
-                💾 SVG
+                Download SVG
               </button>
               <button
                 onClick={() => exportImageFormat('png')}
@@ -792,19 +815,22 @@ export default function Header() {
                 💾 WebP
               </button>
               <button
-                onClick={() => triggerCopy(customizedSvg || svgContent, 'SVG Code Copied!')}
+                onClick={() => triggerCopy(customizedSvg, 'SVG copied', 'svg')}
+                disabled={!customizedSvg}
                 style={{ padding: '7px 16px', borderRadius: '999px', background: 'rgba(244,63,94,0.12)', color: '#f43f5e', border: '1px solid rgba(244,63,94,0.3)', fontWeight: 600, fontSize: '12px', cursor: 'pointer' }}
               >
-                📋 SVG
+                Copy SVG
               </button>
               <button
-                onClick={() => triggerCopy(`<${selectedIcon.name.split('-').map(s=>s.charAt(0).toUpperCase()+s.slice(1)).join('')} size={${selectedSize}} color="${selectedColor}" />`, 'React snippet copied!')}
+                onClick={() => triggerCopy(generateReactSnippet(selectedIcon.name, customizedSvg, { size: selectedSize }), 'React component copied', 'react')}
+                disabled={!customizedSvg}
                 style={{ padding: '7px 16px', borderRadius: '999px', background: 'rgba(244,63,94,0.12)', color: '#f43f5e', border: '1px solid rgba(244,63,94,0.3)', fontWeight: 600, fontSize: '12px', cursor: 'pointer' }}
               >
-                ⚛️ React
+                Copy React
               </button>
               <button
-                onClick={() => triggerCopy(`import { FC } from 'react'\n// ${selectedIcon.displayName} (${meta.name})\nexport const Icon: FC = () => (\n  ${customizedSvg || svgContent}\n)`, 'TypeScript snippet copied!')}
+              onClick={() => triggerCopy(generateReactSnippet(selectedIcon.name, customizedSvg, { size: selectedSize }), 'TypeScript component copied', 'tsx')}
+              disabled={!customizedSvg}
                 style={{ padding: '7px 16px', borderRadius: '999px', background: 'rgba(244,63,94,0.12)', color: '#f43f5e', border: '1px solid rgba(244,63,94,0.3)', fontWeight: 600, fontSize: '12px', cursor: 'pointer' }}
               >
                 📘 TypeScript

@@ -1,13 +1,16 @@
 // IconSearch Penpot plugin main process.
 // The sync script creates code.local.js with a localhost UI URL for local QA.
 
-const UI_URL = "http://localhost:3000/penpot/index.html";
+const UI_URL = "http://localhost:3000/penpot/dev/index.html";
 const MAX_SVG_LENGTH = 1_000_000;
 const FORBIDDEN_SVG_MARKUP =
   /<!DOCTYPE|<\?xml-stylesheet|<(?:script|foreignObject|iframe|object|embed|image|feImage|style|audio|video|base|link|meta|animate|animateMotion|animateTransform|set)\b|(?:\s|^)(?:on[a-z]+|style|src)\s*=|(?:href|xlink:href)\s*=\s*["'](?!#)|url\(\s*["']?(?!#)/i;
 
 try {
-  penpot.ui.open("IconSearch - 355,000+ Icons", UI_URL, {
+  const title = UI_URL.startsWith("http://")
+    ? "IconSearch - Local Development"
+    : "IconSearch - 355,000+ Icons";
+  penpot.ui.open(title, UI_URL, {
     width: 340,
     height: 580
   });

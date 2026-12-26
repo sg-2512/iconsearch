@@ -23,7 +23,7 @@ async function run() {
 
   assert.match(result.css, /\.is-icon-\\\[lucide--home\\\]/);
   assert.match(result.css, /mask: url\(/);
-  assert.match(result.css, /lucide\/home\.svg/);
+  assert.match(result.css, /\/api\/svg\/lucide\/home\?v=v1/);
   assert.match(result.css, /background-color: currentColor/);
 
   console.log("Tailwind v3 smoke test passed.");

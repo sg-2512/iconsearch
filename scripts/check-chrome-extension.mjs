@@ -36,8 +36,9 @@ for (const iconPath of Object.values(manifest.icons || {})) {
 const csp = manifest.content_security_policy?.extension_pages || ''
 if (/script-src[^;]*unsafe-inline/i.test(csp)) fail('extension CSP must not allow inline scripts')
 if (/script-src[^;]*unsafe-eval/i.test(csp)) fail('extension CSP must not allow eval')
-if (!/connect-src[^;]*https:\/\/iconsearch\.info/i.test(csp)) fail('CSP connect-src must allow iconsearch.info')
-if (!/img-src[^;]*https:\/\/iconsearch\.info/i.test(csp)) fail('CSP img-src must allow iconsearch.info')
+if (!/connect-src[^;]*https:\/\/www\.iconsearch\.info/i.test(csp)) fail('CSP connect-src must allow www.iconsearch.info')
+if (!/img-src[^;]*https:\/\/www\.iconsearch\.info/i.test(csp)) fail('CSP img-src must allow www.iconsearch.info')
+if (!manifest.host_permissions?.includes('https://www.iconsearch.info/*')) fail('host permissions must allow www.iconsearch.info')
 if (!/img-src[^;]*blob:/i.test(csp) || !/img-src[^;]*data:/i.test(csp)) fail('CSP img-src must allow blob: and data:')
 
 for (const script of ['popup.js', manifest.background?.service_worker].filter(Boolean)) {

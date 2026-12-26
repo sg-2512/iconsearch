@@ -20,7 +20,7 @@
 	var apiFetch = wp.apiFetch;
 	var config = window.IconSearchWordPress || {};
 	var restPath = config.restPath || '/iconsearch/v1';
-	var serviceBase = String( config.homepage || 'https://iconsearch.info' ).replace( /\/+$/, '' );
+	var serviceBase = String( config.homepage || 'https://www.iconsearch.info' ).replace( /\/+$/, '' );
 	var dragMimeType = 'application/x-iconsearch-icon';
 	var svgCache = new Map();
 
@@ -93,7 +93,7 @@
 		if ( ! name || ! library ) return null;
 
 		return {
-			id: String( value.id || library + '-' + name ),
+			id: library + '/' + name,
 			name: name,
 			displayName: String( value.displayName || name ),
 			library: library,
@@ -104,12 +104,25 @@
 		};
 	}
 
+	function mergeIcons( current, results ) {
+		var seen = new Set( current.map( function ( icon ) {
+			return icon.id;
+		} ) );
+		return current.concat( ( Array.isArray( results ) ? results : [] )
+			.map( normalizeIcon )
+			.filter( function ( icon ) {
+				if ( ! icon || seen.has( icon.id ) ) return false;
+				seen.add( icon.id );
+				return true;
+			} ) );
+	}
+
 	function previewUrl( icon ) {
 		var value = String( icon && icon.svgUrl ? icon.svgUrl : '' ).trim();
 		if ( ! value ) return '';
-		if ( value.indexOf( '//' ) === 0 ) return 'https:' + value;
+		if ( value.indexOf( '//' ) === 0 ) value = 'https:' + value;
 		if ( value.charAt( 0 ) === '/' ) return serviceBase + value;
-		return /^https:\/\//i.test( value ) ? value : '';
+		return /^https:\/\//i.test( value ) ? value.replace( /^https:\/\/iconsearch\.info(?=\/|$)/i, serviceBase ) : '';
 	}
 
 	function maskStyle( icon, color, size ) {
@@ -530,6 +543,9 @@
 		var _useState15 = useState( false );
 		var loading = _useState15[ 0 ];
 		var setLoading = _useState15[ 1 ];
+		var _useState16 = useState( false );
+		var loadingMore = _useState16[ 0 ];
+		var setLoadingMore = _useState16[ 1 ];
 		var _useState17 = useState( null );
 		var selected = _useState17[ 0 ];
 		var setSelected = _useState17[ 1 ];
@@ -539,10 +555,14 @@
 		var _useState19 = useState( '' );
 		var error = _useState19[ 0 ];
 		var setError = _useState19[ 1 ];
+		var _useState20 = useState( '' );
+		var paginationError = _useState20[ 0 ];
+		var setPaginationError = _useState20[ 1 ];
 		var authAttempt = useRef( 0 );
 		var searchAttempt = useRef( 0 );
-		var loadingMoreRef = useRef( false );
-		var selectedIcon =
+		var loadingMoreRef = useRef( null );
+		var resultsScrollRef = useRef( null );
+		var selectedIcon = loading || error ? null :
 			icons.find( function ( icon ) {
 				return selected && icon.id === selected.id;
 			} ) ||
@@ -589,9 +609,16 @@
 				if ( connection !== 'connected' ) return undefined;
 
 				var attempt = ++searchAttempt.current;
+				setLoading( true );
+				setError( '' );
+				setLoadingMore( false );
+				setPaginationError( '' );
+				setTotalPages( 1 );
+				loadingMoreRef.current = null;
+				if ( resultsScrollRef.current ) {
+					resultsScrollRef.current.scrollTop = 0;
+				}
 				var timer = window.setTimeout( function () {
-					setLoading( true );
-					setError( '' );
 					var parameters = new URLSearchParams( {
 						q: query.trim(),
 						lib: library,
@@ -605,9 +632,7 @@
 					request( '/icons?' + parameters.toString() )
 						.then( function ( payload ) {
 							if ( attempt !== searchAttempt.current ) return;
-							var nextIcons = ( Array.isArray( payload.icons ) ? payload.icons : [] )
-								.map( normalizeIcon )
-								.filter( Boolean );
+							var nextIcons = mergeIcons( [], payload.icons );
 							setIcons( nextIcons );
 							setTotal( Number( payload.total ) || nextIcons.length );
 							setPage( Number( payload.page ) || 1 );
@@ -641,6 +666,7 @@
 
 				return function () {
 					window.clearTimeout( timer );
+					searchAttempt.current += 1;
 				};
 			},
 			[
@@ -655,7 +681,9 @@
 				setError,
 				setIcons,
 				setLoading,
+				setLoadingMore,
 				setPage,
+				setPaginationError,
 				setSelected,
 				setTotal,
 				setTotalPages,
@@ -851,11 +879,12 @@
 		}
 
 		function loadMore() {
-			if ( loading || loadingMoreRef.current || page >= totalPages ) return;
-			loadingMoreRef.current = true;
-			setError( '' );
+			if ( loading || loadingMoreRef.current !== null || page >= totalPages ) return;
 			var attempt = searchAttempt.current;
 			var nextPage = page + 1;
+			loadingMoreRef.current = attempt;
+			setLoadingMore( true );
+			setPaginationError( '' );
 			var parameters = new URLSearchParams( {
 				q: query.trim(),
 				lib: library,
@@ -869,36 +898,31 @@
 			request( '/icons?' + parameters.toString() )
 				.then( function ( payload ) {
 					if ( attempt !== searchAttempt.current ) return;
-					var additional = ( Array.isArray( payload.icons ) ? payload.icons : [] )
-						.map( normalizeIcon )
-						.filter( Boolean );
 					setIcons( function ( current ) {
-						var seen = new Set(
-							current.map( function ( icon ) {
-								return icon.id;
-							} )
-						);
-						return current.concat(
-							additional.filter( function ( icon ) {
-								if ( seen.has( icon.id ) ) return false;
-								seen.add( icon.id );
-								return true;
-							} )
-						);
+						return mergeIcons( current, payload.icons );
 					} );
 					setPage( Number( payload.page ) || nextPage );
 					setTotalPages( Number( payload.totalPages ) || totalPages );
 				} )
 				.catch( function ( loadError ) {
 					if ( attempt !== searchAttempt.current ) return;
-					setError(
+					if ( loadError && loadError.data && loadError.data.status === 401 ) {
+						setConnection( 'disconnected' );
+						setAccess( null );
+						setAuthMessage( 'Your IconSearch session expired. Sign in again.' );
+						return;
+					}
+					setPaginationError(
 						loadError && loadError.message
 							? loadError.message
 							: 'Could not load more icons.'
 					);
 				} )
 				.finally( function () {
-					loadingMoreRef.current = false;
+					if ( attempt === searchAttempt.current ) {
+						loadingMoreRef.current = null;
+						setLoadingMore( false );
+					}
 				} );
 		}
 
@@ -909,7 +933,7 @@
 				resultsScroller.scrollTop -
 				resultsScroller.clientHeight;
 
-			if ( remaining <= 900 ) {
+			if ( remaining <= 120 && ! paginationError ) {
 				loadMore();
 			}
 		}
@@ -1038,7 +1062,7 @@
 					h(
 						'small',
 						null,
-						loading ? 'Updating...' : total.toLocaleString() + ' results'
+						loading ? 'Updating...' : error ? '' : ( page < totalPages ? total : icons.length ).toLocaleString() + ' results'
 					)
 				),
 				selectedIcon
@@ -1217,13 +1241,14 @@
 					'div',
 					{
 						className: 'iconsearch-results-scroll',
+						ref: resultsScrollRef,
 						onScroll: handleResultsScroll,
 					},
-				loading && ! icons.length
+				loading
 					? h( LoadingGrid )
-					: h(
+					: ! error && h(
 							'section',
-							{ className: 'iconsearch-results', 'aria-busy': loading ? 'true' : 'false' },
+							{ className: 'iconsearch-results', 'aria-busy': loading || loadingMore ? 'true' : 'false' },
 							icons.map( function ( icon ) {
 								return h( IconCard, {
 									key: icon.id,
@@ -1235,8 +1260,27 @@
 								} );
 							} )
 					  ),
-				! loading && ! icons.length
+				! loading && ! error && ! icons.length
 					? h( 'div', { className: 'iconsearch-empty' }, 'No icons found. Try another search or filter.' )
+					: null,
+				! loading && ! error && icons.length
+					? h(
+							'div',
+							{ className: 'iconsearch-pagination' },
+							paginationError ? h( 'div', { className: 'iconsearch-error', role: 'alert' }, paginationError ) : null,
+							page < totalPages
+								? h(
+										'button',
+										{
+											type: 'button',
+											className: 'iconsearch-secondary',
+											disabled: loadingMore,
+											onClick: loadMore,
+										},
+										loadingMore ? 'Loading more icons…' : paginationError ? 'Retry loading icons' : 'Load more icons'
+								  )
+								: h( 'span', null, 'End of results' )
+					  )
 					: null
 				)
 				)
@@ -1247,7 +1291,7 @@
 			PluginSidebar,
 			{
 				name: 'iconsearch-sidebar',
-				title: 'IconSearch',
+				title: 'IconSearch Studio',
 				icon: h( IconSearchLogo, { size: 20 } ),
 				className: 'iconsearch-sidebar',
 			},

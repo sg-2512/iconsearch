@@ -627,17 +627,17 @@ export const integrationCatalog: Record<IntegrationSlug, IntegrationConfig> = {
     previewAction: 'Insert into note',
     outputLabel: 'Markdown embed',
     output: '![[IconSearch Icons/lucide-house-111827-96.svg|96]]',
-    account: 'No account',
+    account: 'IconSearch account required',
     dragAndDrop: true,
     capabilities: ['Vault-local SVG files', 'Size and color controls', 'Click or drag insertion'],
     features: [
       { title: 'Sidebar and command access', text: 'Open IconSearch from the ribbon or command palette while keeping the current note visible.' },
       { title: 'Portable vault assets', text: 'Sanitized SVG files live inside the vault, so notes do not depend on a remote image URL.' },
       { title: 'Flexible insertion', text: 'Use the Insert action, double-click a result, or drag a card into an active Markdown note.' },
-      { title: 'Configurable defaults', text: 'Choose the icon folder, default size, color, legal-safe state, and API endpoint in settings.' },
+      { title: 'Configurable defaults', text: 'Choose the icon folder, default size, color, and legal-safe filter in settings.' },
     ],
-    workflow: ['Copy the plugin files into a development vault', 'Enable IconSearch under Community plugins', 'Open the sidebar and choose an icon', 'Style it and insert or drag it into the note'],
-    requirements: ['Obsidian desktop', 'A separate development vault for testing', 'Community plugins enabled in that vault'],
+    workflow: ['Copy the plugin files into a development vault', 'Enable IconSearch under Community plugins', 'Sign in to IconSearch and choose an icon', 'Style it and insert or drag it into the note'],
+    requirements: ['Obsidian desktop', 'Community plugins enabled in a test vault', 'A free IconSearch account'],
     setup: 'Copy manifest.json, main.js, and styles.css to:\n.obsidian/plugins/iconsearch\n\nReload Obsidian and enable IconSearch.',
     releaseTitle: 'Ready for an isolated Obsidian vault test.',
     releaseText: 'The plugin checker and JavaScript syntax check pass. Community publication still needs repository setup, a matching GitHub release, and Obsidian review.',
@@ -649,7 +649,7 @@ export function createIntegrationMetadata(config: IntegrationConfig): Metadata {
   const isLive = config.status !== 'Launching soon'
   const description = isLive
     ? `${config.description} Search ${iconCount} icons from ${NAMED_LIBRARY_COUNT} open-source libraries without leaving ${config.platform}.`
-    : `IconSearch for ${config.platform} is launching soon. Search and customize ${iconCount} icons from ${NAMED_LIBRARY_COUNT} open-source libraries on IconSearch while we prepare the public release.`
+    : `${config.description} Preview the ${config.platform} integration workflow, platform features, and export ${iconCount} open-source SVG icons directly on IconSearch.`
   const socialImage = config.socialImage || DEFAULT_OG_IMAGE
 
   const platformKeywords: Record<string, string[]> = {
@@ -672,10 +672,27 @@ export function createIntegrationMetadata(config: IntegrationConfig): Metadata {
 
   const currentYear = getDynamicYear()
 
+  const platformTitles: Record<string, string> = {
+    'WordPress': `WordPress SVG Icon Plugin — Add Free Vector Icons to Gutenberg (${currentYear})`,
+    'PowerPoint': `PowerPoint SVG Icon Add-in — Free Vector Icons for Presentations (${currentYear})`,
+    'Google Slides': `Google Slides SVG Icon Add-on — Free Icons for Decks (${currentYear})`,
+    'Penpot': `Penpot SVG Icon Plugin — Insert Open-Source Icons on Canvas (${currentYear})`,
+    'Sketch': `Sketch SVG Icon Plugin — Search & Insert Vector Icons (${currentYear})`,
+    'Canva': `Canva SVG Icon App — Free Vector Elements for Graphic Design (${currentYear})`,
+    'Obsidian': `Obsidian SVG Icon Plugin — Free Vector Icons for Markdown Vaults (${currentYear})`,
+    'JetBrains': `JetBrains IDE SVG Icon Plugin — Icons for WebStorm & IntelliJ (${currentYear})`,
+    'Storybook': `Storybook SVG Icon Addon — Preview Open-Source Icons in UI Stories (${currentYear})`,
+    'Shopify': `Shopify Theme Icon Extension — Free SVG Icons for Storefronts (${currentYear})`,
+    'Tailwind': `Tailwind CSS Icon Plugin — Fast Open-Source SVG Icons (${currentYear})`,
+    'Adobe': `Adobe CC Icon Plugin — Vector SVG Icons for Creative Cloud (${currentYear})`,
+    'Raycast': `Raycast SVG Icon Extension — Search & Paste Vector Icons (${currentYear})`,
+    'Webflow': `Webflow SVG Icon Extension — Insert Open-Source Icons into Webflow (${currentYear})`,
+  }
+
+  const title = platformTitles[config.platform] || `IconSearch for ${config.platform} — Search & Insert Free SVG Icons (${currentYear})`
+
   return createPageMetadata({
-    title: isLive
-      ? `IconSearch for ${config.platform} — Search & Insert Free SVG Icons (${currentYear})`
-      : `IconSearch for ${config.platform} — Launching Soon`,
+    title,
     description,
     path: `/${config.slug}`,
     image: socialImage,

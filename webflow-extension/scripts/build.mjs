@@ -1,7 +1,17 @@
 import { build, context } from "esbuild";
-import { rm } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
+import { basename, isAbsolute, relative, resolve } from "node:path";
 
 const watch = process.argv.includes("--watch");
+const reviewArg = process.argv.indexOf("--review-dir");
+const reviewDir = reviewArg === -1 ? null : process.argv[reviewArg + 1];
+if (reviewArg !== -1 && (!reviewDir || watch)) throw new Error("Provide a private review directory for a production build.");
+if (reviewDir) {
+  const relativeToPublic = relative(resolve("public"), resolve(reviewDir));
+  if (!isAbsolute(relativeToPublic) && relativeToPublic !== ".." && !relativeToPublic.startsWith("../") && !relativeToPublic.startsWith("..\\")) {
+    throw new Error("The review directory must be outside the production public directory.");
+  }
+}
 await Promise.all([
   rm("public/index.js.map", { force: true }),
   rm("public/index.css.map", { force: true }),
@@ -29,6 +39,13 @@ if (watch) {
   const buildContext = await context(options);
   await buildContext.watch();
   console.log("Watching Webflow extension source...");
+} else if (reviewDir) {
+  const { outputFiles } = await build({ ...options, sourcemap: "external", write: false });
+  await mkdir(reviewDir, { recursive: true });
+  await Promise.all(outputFiles.map((file) => {
+    const destination = file.path.endsWith(".map") ? resolve(reviewDir, basename(file.path)) : file.path;
+    return writeFile(destination, file.contents);
+  }));
 } else {
   await build(options);
 }

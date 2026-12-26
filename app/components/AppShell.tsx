@@ -30,9 +30,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <>
+      <a className="skip-content" href="#page-content">Skip to content</a>
       <Sidebar />
       <div className="app-main">
-        {children}
+        <div id="page-content" tabIndex={-1}>{children}</div>
 
         <footer className="app-footer">
           <div style={{ maxWidth: '1200px', margin: '0 auto' }}>

@@ -19,8 +19,8 @@ Search IconSearch from an Obsidian sidebar, preview SVG icons clearly, adjust si
   - Color picker and swatches
 - Clear selected-icon preview and compact icon cards.
 - Click insertion, double-click insertion, and drag-to-note insertion.
-- Settings for icon folder, default size, default color, legal-safe filtering, and API endpoint.
-- No account required and no API keys.
+- Settings for icon folder, default size, default color, and legal-safe filtering.
+- A free IconSearch account is required to search and insert icons. Approve the connection in your browser.
 
 ## How It Inserts Icons
 
@@ -44,6 +44,8 @@ node --check main.js
 
 Use a separate development vault, not your main notes vault.
 
+Browser approval uses the live IconSearch backend. It requires a deployment that registers the `obsidian` device product.
+
 1. Open your test vault folder.
 2. Create this folder:
 
@@ -64,7 +66,9 @@ styles.css
 6. Turn on community plugins if needed.
 7. Enable **IconSearch**.
 8. Click the ribbon search icon or run **Open IconSearch** from the command palette.
-9. Search, adjust size/color, then click Insert or drag a card into an open Markdown note.
+9. Choose **Sign in to IconSearch**, open the browser link, approve the connection, and return to Obsidian.
+10. Search, adjust size and color, then click Insert or drag a card into an open Markdown note.
+11. Sign out and check that the sidebar asks you to connect again.
 
 ## Publish Notes
 
@@ -78,10 +82,10 @@ styles.css
 
 The manifest id is `iconsearch`. The plugin folder in a local vault should also be named `iconsearch`.
 
-## Safety
+## Account, network access, and privacy
 
-This plugin does not include Supabase keys, Vercel secrets, OAuth secrets, bearer tokens, or private API keys. It only calls:
+The plugin connects to IconSearch for account approval and authenticated search. Search sends your terms and filters to IconSearch, and previews and SVG files load from the catalog’s asset URLs. Selected SVG files and note edits stay in your vault.
 
-```text
-https://iconsearch.info/api/icons
-```
+IconSearch stores the linked account, plugin name, and last time the account session was used on its server. This lets us count connected and active accounts. See the [IconSearch privacy policy](https://www.iconsearch.info/privacy-policy).
+
+Obsidian 1.11.4 and later can remember the connection using Obsidian's secret storage. On older versions, the connection lasts until the plugin is reloaded or Obsidian is closed.

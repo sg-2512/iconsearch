@@ -744,7 +744,7 @@
       </div>
       <div class="filter-row">
         <select id="libraryFilter" class="filter-select" aria-label="Filter by icon library">
-          <option value="all">All Libraries — loading searchable catalog...</option>
+          <option value="all">All libraries</option>
         </select>
         <select id="styleFilter" class="filter-select" aria-label="Filter by icon style">
           <option value="all">All Styles</option>
@@ -788,7 +788,7 @@
           <div style="text-align: left; font-size: 10.5px; background: var(--bg-secondary); padding: 10px 12px; border-radius: 8px; line-height: 1.7; color: var(--text-secondary);">
             <strong style="color: var(--text);">Features</strong><br>
             • Insert as native Figma vectors<br>
-            <span id="libraryCoverage">• 18 named libraries + 227 Iconify collections</span><br>
+            <span id="libraryCoverage">• Individual icon libraries</span><br>
             • Search by name or keyword<br>
             • Filter by library and style<br>
             • Bookmark favorite icons
@@ -866,63 +866,33 @@
       });
     }
 
-    // All icon library sets — matches Sidebar.tsx + iconify sets
-    const ALL_LIBRARIES = [
-      { id: 'lucide-icons',     name: 'Lucide Icons',        color: '#818cf8' },
-      { id: 'heroicons',        name: 'Heroicons',           color: '#38bdf8' },
-      { id: 'tabler-icons',     name: 'Tabler Icons',        color: '#34d399' },
-      { id: 'patternfly-icons', name: 'PatternFly Icons',    color: '#06b6d4' },
-      { id: 'untitled-ui-icons', name: 'Untitled UI Icons',  color: '#7dd3fc' },
-      { id: 'phosphor-icons',   name: 'Phosphor Icons',      color: '#f472b6' },
-      { id: 'remix-icon',       name: 'Remix Icon',          color: '#fb923c' },
-      { id: 'feather-icons',    name: 'Feather Icons',       color: '#a78bfa' },
-      { id: 'bootstrap-icons',  name: 'Bootstrap Icons',     color: '#a855f7' },
-      { id: 'radix-icons',      name: 'Radix Icons',         color: '#fbbf24' },
-      { id: 'iconoir',          name: 'Iconoir',             color: '#f87171' },
-      { id: 'ionicons',         name: 'IonIcons',            color: '#2dd4bf' },
-      { id: 'octicons',         name: 'Octicons',            color: '#94a3b8' },
-      { id: 'ant-design-icons', name: 'Ant Design Icons',    color: '#60a5fa' },
-      { id: 'iconify-mage',     name: 'Mage Icons',          color: '#e879f9' },
-      { id: 'iconify-la',       name: 'Line Awesome',        color: '#22d3ee' },
-      { id: 'iconify-solar',    name: 'Solar Icons',         color: '#fbbf24' },
-      { id: 'iconify-fluent',   name: 'Fluent UI Icons',     color: '#38bdf8' },
-      { id: 'iconify-material-symbols', name: 'Material Symbols', color: '#4ade80' },
-      { id: 'iconify-carbon',   name: 'Carbon Icons',        color: '#94a3b8' },
-      { id: 'iconify-ic',       name: 'Google Material',     color: '#34d399' },
-      { id: 'iconify-bi',       name: 'BoxIcons',            color: '#fb923c' },
-      { id: 'devicons',          name: 'Devicons',            color: '#60a5fa' },
-      { id: 'teenyicons',        name: 'Teenyicons',          color: '#fb7185' },
-      { id: 'circum-icons',      name: 'Circum Icons',        color: '#818cf8' },
-      { id: 'elusive-icons',     name: 'Elusive Icons',       color: '#38bdf8' },
-    ];
-
     const STARTUP_SETS = [
-      { id: 'iconify-mage',      name: 'Mage Icons',          count: 1042,   color: '#e879f9' },
+      { id: 'mage',      name: 'Mage Icons',          count: 1042,   color: '#e879f9' },
       { id: 'heroicons',         name: 'Heroicons',           count: 324,    color: '#38bdf8' },
-      { id: 'iconify-la',        name: 'Line Awesome',        count: 1554,   color: '#22d3ee' },
-      { id: 'lucide-icons',      name: 'Lucide Icons',        count: 1959,   color: '#818cf8' },
-      { id: 'tabler-icons',      name: 'Tabler Icons',        count: 6146,   color: '#34d399' },
+      { id: 'la',        name: 'Line Awesome',        count: 1554,   color: '#22d3ee' },
+      { id: 'lucide',      name: 'Lucide Icons',        count: 1959,   color: '#818cf8' },
+      { id: 'tabler',      name: 'Tabler Icons',        count: 6146,   color: '#34d399' },
       { id: 'patternfly-icons',  name: 'PatternFly Icons',    count: 2884,   color: '#06b6d4' },
       { id: 'untitled-ui-icons', name: 'Untitled UI Icons',   count: 1179,   color: '#7dd3fc' },
-      { id: 'remix-icon',        name: 'Remix Icon',          count: 3229,   color: '#fb923c' },
-      { id: 'phosphor-icons',    name: 'Phosphor Icons',      count: 1533,   color: '#f472b6' },
-      { id: 'feather-icons',     name: 'Feather Icons',       count: 287,    color: '#a78bfa' },
-      { id: 'bootstrap-icons',   name: 'Bootstrap Icons',     count: 2078,   color: '#a855f7' },
+      { id: 'ri',        name: 'Remix Icon',          count: 3229,   color: '#fb923c' },
+      { id: 'ph',    name: 'Phosphor Icons',      count: 1533,   color: '#f472b6' },
+      { id: 'feather',     name: 'Feather Icons',       count: 287,    color: '#a78bfa' },
+      { id: 'bi',   name: 'Bootstrap Icons',     count: 2078,   color: '#a855f7' },
       { id: 'radix-icons',       name: 'Radix Icons',         count: 318,    color: '#fbbf24' },
       { id: 'iconoir',           name: 'Iconoir',             count: 1383,   color: '#f87171' },
-      { id: 'ionicons',          name: 'IonIcons',            count: 2607,   color: '#2dd4bf' },
-      { id: 'octicons',          name: 'Octicons',            count: 933,    color: '#94a3b8' },
-      { id: 'ant-design-icons',  name: 'Ant Design Icons',    count: 1870,   color: '#60a5fa' },
-      { id: 'iconify-solar',     name: 'Solar Icons',         count: 7400,   color: '#fbbf24' },
-      { id: 'iconify-fluent',    name: 'Fluent UI Icons',     count: 4000,   color: '#38bdf8' },
-      { id: 'iconify-material-symbols', name: 'Material Symbols', count: 3000, color: '#4ade80' },
-      { id: 'iconify-carbon',    name: 'Carbon Icons',        count: 2000,   color: '#94a3b8' },
-      { id: 'iconify-ic',        name: 'Google Material',     count: 2100,   color: '#34d399' },
-      { id: 'iconify-bi',        name: 'BoxIcons',            count: 1600,   color: '#fb923c' },
-      { id: 'devicons',           name: 'Devicons',            count: 578,    color: '#60a5fa' },
+      { id: 'ion',          name: 'IonIcons',            count: 2607,   color: '#2dd4bf' },
+      { id: 'octicon',          name: 'Octicons',            count: 933,    color: '#94a3b8' },
+      { id: 'ant-design',  name: 'Ant Design Icons',    count: 1870,   color: '#60a5fa' },
+      { id: 'solar',     name: 'Solar Icons',         count: 7400,   color: '#fbbf24' },
+      { id: 'fluent',    name: 'Fluent UI Icons',     count: 4000,   color: '#38bdf8' },
+      { id: 'material-symbols', name: 'Material Symbols', count: 3000, color: '#4ade80' },
+      { id: 'carbon',    name: 'Carbon Icons',        count: 2000,   color: '#94a3b8' },
+      { id: 'ic',        name: 'Google Material',     count: 2100,   color: '#34d399' },
+      { id: 'bx',        name: 'BoxIcons',            count: 1600,   color: '#fb923c' },
+      { id: 'devicon',           name: 'Devicons',            count: 578,    color: '#60a5fa' },
       { id: 'teenyicons',         name: 'Teenyicons',          count: 1200,   color: '#fb7185' },
-      { id: 'circum-icons',       name: 'Circum Icons',        count: 288,    color: '#818cf8' },
-      { id: 'elusive-icons',      name: 'Elusive Icons',       count: 304,    color: '#38bdf8' },
+      { id: 'circum',       name: 'Circum Icons',        count: 288,    color: '#818cf8' },
+      { id: 'el',      name: 'Elusive Icons',       count: 304,    color: '#38bdf8' },
     ];
 
     const BATCH_SIZE = 64; // Render a capped number of DOM nodes per frame.
@@ -930,10 +900,7 @@
     const SEARCH_RESULT_LIMIT = 480;
     const LIBRARY_BROWSE_LIMIT = 360;
     const SEARCHABLE_ICON_COUNT = 355702;
-    const ICONIFY_ICON_COUNT = 332012;
-    const NAMED_LIBRARY_COUNT = 18;
-    const ICONIFY_COLLECTION_COUNT = 227;
-    const ICONSEARCH_ORIGIN = 'https://iconsearch.info';
+    const ICONSEARCH_ORIGIN = 'https://www.iconsearch.info';
     const NAMED_LIBRARY_PREVIEW_VERSION = 'named-library-preview-v4';
     const ICONIFY_PREFIXES = {
       'lucide-icons': 'lucide',
@@ -989,7 +956,6 @@
     let selectedIcon = null;
     let savedIcons = [];
     let isLoading = false;
-    let libraryCounts = {};
     let viewportFillScheduled = false;
     let appStarted = false;
     let previewObserver = null;
@@ -1014,10 +980,12 @@
     updateColorSwatch();
 
     function toHttpUrl(url) {
-      const value = String(url || '').trim();
+      let value = String(url || '').trim();
       if (!value) return '';
-      if (value.startsWith('//')) return `https:${value}`;
-      return /^https?:\/\//i.test(value) ? value : '';
+      if (value.startsWith('//')) value = `https:${value}`;
+      if (value.startsWith('/')) return `${ICONSEARCH_ORIGIN}${value}`;
+      value = value.replace(/^https?:\/\/iconsearch\.info(?=\/|$)/i, ICONSEARCH_ORIGIN);
+      return /^https:\/\//i.test(value) ? value : '';
     }
 
     function getIconifyPrefix(library) {
@@ -1198,17 +1166,6 @@
     }
 
     // ===== POPULATE LIBRARY FILTER =====
-    function formatCollectionName(setId) {
-      const known = ALL_LIBRARIES.find(lib => lib.id === `iconify-${setId}`);
-      if (known) return known.name;
-
-      const acronyms = new Set(['ai', 'bi', 'fa', 'gis', 'ic', 'logos', 'mdi', 'svg', 'ui']);
-      return setId
-        .split('-')
-        .map(part => acronyms.has(part) ? part.toUpperCase() : part.charAt(0).toUpperCase() + part.slice(1))
-        .join(' ');
-    }
-
     function appendLibraryOption(parent, value, label) {
       const option = document.createElement('option');
       option.value = value;
@@ -1216,54 +1173,39 @@
       parent.appendChild(option);
     }
 
+    function setLibraryOptions(libraries) {
+      const selectedLibrary = libraryFilter.value;
+      const options = new Map(libraries.map(set => [set.id, set.name]));
+      const contents = document.createDocumentFragment();
+      appendLibraryOption(contents, 'all', 'All libraries');
+      Array.from(options).sort((a, b) => a[1].localeCompare(b[1])).forEach(([id, name]) => {
+        appendLibraryOption(contents, id, name);
+      });
+      libraryFilter.replaceChildren(contents);
+      libraryFilter.value = options.has(selectedLibrary) ? selectedLibrary : 'all';
+    }
+
     async function initializeLibraryFilter() {
-      libraryFilter.innerHTML = '';
-      appendLibraryOption(libraryFilter, 'all', `All Libraries — ${SEARCHABLE_ICON_COUNT.toLocaleString('en-US')} searchable icons`);
-
-      const featuredGroup = document.createElement('optgroup');
-      featuredGroup.label = `Named libraries (${NAMED_LIBRARY_COUNT})`;
-      ALL_LIBRARIES
-        .filter(lib => !lib.id.startsWith('iconify-'))
-        .forEach(lib => appendLibraryOption(featuredGroup, lib.id, lib.name));
-      libraryFilter.appendChild(featuredGroup);
-
-      let iconifySets = ALL_LIBRARIES
-        .filter(lib => lib.id.startsWith('iconify-'))
-        .map(lib => lib.id.replace(/^iconify-/, ''));
+      let libraries = STARTUP_SETS;
       let totalIcons = SEARCHABLE_ICON_COUNT;
-      let iconifyIcons = ICONIFY_ICON_COUNT;
+      setLibraryOptions(libraries);
 
       try {
         const response = await apiFetch('?limit=1&legalOnly=0');
         const data = await response.json();
-        const facetSets = Array.isArray(data.facets?.iconifySets) ? data.facets.iconifySets : [];
-
-        if (facetSets.length > 0) iconifySets = facetSets;
-        if (typeof data.total === 'number') totalIcons = Math.max(SEARCHABLE_ICON_COUNT, data.total);
-
-        const iconifyResponse = await apiFetch('?limit=1&lib=iconify&legalOnly=0');
-        const iconifyData = await iconifyResponse.json();
-        if (typeof iconifyData.total === 'number') iconifyIcons = Math.max(ICONIFY_ICON_COUNT, iconifyData.total);
+        const sourceSets = Array.isArray(data.facets?.sourceSets) ? data.facets.sourceSets : [];
+        if (sourceSets.length) {
+          libraries = sourceSets;
+          setLibraryOptions(libraries);
+        }
+        if (typeof data.total === 'number') totalIcons = data.total;
       } catch (error) {
         console.warn('Could not load live library facets; using bundled fallback options.', error);
       }
 
-      const iconifyGroup = document.createElement('optgroup');
-      iconifyGroup.label = `Iconify — ${iconifyIcons.toLocaleString('en-US')} icons / ${iconifySets.length.toLocaleString('en-US')} collections`;
-      iconifySets
-        .slice()
-        .sort((a, b) => formatCollectionName(a).localeCompare(formatCollectionName(b)))
-        .forEach(setId => {
-          appendLibraryOption(iconifyGroup, `iconify-${setId}`, formatCollectionName(setId));
-        });
-      libraryFilter.appendChild(iconifyGroup);
-
-      const allOption = libraryFilter.querySelector('option[value="all"]');
-      if (allOption) allOption.textContent = `All Libraries — ${totalIcons.toLocaleString('en-US')} searchable icons`;
-
       searchInput.placeholder = `Search ${totalIcons.toLocaleString('en-US')} open source icons`;
       catalogSummary.textContent = `Browse and insert ${totalIcons.toLocaleString('en-US')} open source vector icons directly into your Figma designs.`;
-      libraryCoverage.textContent = `• ${NAMED_LIBRARY_COUNT} named libraries + ${Math.max(ICONIFY_COLLECTION_COUNT, iconifySets.length)} Iconify collections`;
+      libraryCoverage.textContent = `• ${libraries.length.toLocaleString('en-US')} icon libraries`;
     }
 
     // ===== TAB SWITCHING =====
@@ -1378,24 +1320,25 @@
           groupKeysOrder = [];
           searchResults.innerHTML = '';
           scrollContainer.scrollTop = 0;
+          let firstLoadError = null;
 
           for (let b = 0; b < STARTUP_SETS.length; b += BATCH_FETCH) {
             const batch = STARTUP_SETS.slice(b, b + BATCH_FETCH);
             const batchResults = await Promise.all(batch.map(async (set) => {
-              let params = `?limit=${STARTUP_ICON_LIMIT}&lib=${set.id}&legalOnly=0`;
+              let params = `?limit=${STARTUP_ICON_LIMIT}&sourceSet=${encodeURIComponent(set.id)}&legalOnly=0`;
               if (style !== 'all') params += `&style=${style}`;
               try {
                 const res = await apiFetch(params);
                 const data = await res.json();
-                if (data.total) libraryCounts[set.id] = data.total;
                 return (data.icons || []).map(icon => ({
                   ...icon,
                   _setId: set.id,
                   _setName: set.name,
                   _setColor: set.color,
-                  _setTotal: set.count
+                  _setTotal: data.total || set.count
                 }));
               } catch (e) {
+                if (!firstLoadError) firstLoadError = e;
                 console.warn(`Failed to load ${set.name}:`, e);
                 return [];
               }
@@ -1408,13 +1351,11 @@
               list.forEach(icon => {
                 const key = icon._setId || icon.library;
                 if (!allGroupedData[key]) {
-                  const libInfo = ALL_LIBRARIES.find(l => l.id === key);
-                  const startupInfo = STARTUP_SETS.find(s => s.id === key);
                   allGroupedData[key] = {
                     icons: [],
-                    name: libInfo ? libInfo.name : (icon.libraryName || key),
-                    color: libInfo ? libInfo.color : '#818cf8',
-                    total: startupInfo ? startupInfo.count : (icon._setTotal || 0),
+                    name: icon.libraryName || icon._setName || key,
+                    color: icon._setColor,
+                    total: icon._setTotal || 0,
                     renderedCount: 0,
                     domGrid: null
                   };
@@ -1431,6 +1372,7 @@
           }
 
           if (searchId === activeSearchId) {
+            if (!groupKeysOrder.length && firstLoadError) throw firstLoadError;
             setStatus('Ready');
             isLoading = false;
           }
@@ -1439,7 +1381,7 @@
           // ===== TARGETED SEARCH / FILTER BROWSE =====
           let params = `?sort=relevance&legalOnly=0`;
           if (q) params += `&q=${encodeURIComponent(q)}`;
-          if (lib !== 'all') params += `&lib=${lib}`;
+          if (lib !== 'all') params += `&sourceSet=${encodeURIComponent(lib)}`;
           if (style !== 'all') params += `&style=${style}`;
 
           let data;
@@ -1452,13 +1394,13 @@
           if (searchId !== activeSearchId) return;
 
           icons = (data.icons || []).map(icon => {
-            const libInfo = ALL_LIBRARIES.find(l => l.id === icon.library);
+            const libInfo = STARTUP_SETS.find(l => l.id === icon.library);
             return {
               ...icon,
               _setId: icon.library,
-              _setName: libInfo ? libInfo.name : (icon.libraryName || icon.library),
+              _setName: icon.libraryName || libInfo?.name || icon.library,
               _setColor: libInfo ? libInfo.color : '#818cf8',
-              _setTotal: 0
+              _setTotal: lib === 'all' ? 0 : data.total
             };
           });
 
@@ -1491,13 +1433,11 @@
         icons.forEach(icon => {
           const key = icon._setId || icon.library;
           if (!allGroupedData[key]) {
-            const libInfo = ALL_LIBRARIES.find(l => l.id === key);
-            const startupInfo = STARTUP_SETS.find(s => s.id === key);
             allGroupedData[key] = {
               icons: [],
-              name: libInfo ? libInfo.name : (icon.libraryName || key),
-              color: libInfo ? libInfo.color : '#818cf8',
-              total: startupInfo ? startupInfo.count : (icon._setTotal || 0),
+              name: icon._setName,
+              color: icon._setColor,
+              total: icon._setTotal || 0,
               renderedCount: 0,
               domGrid: null
             };
@@ -1517,9 +1457,10 @@
           <div class="empty-state">
             <svg class="empty-state-icon" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
             <h3>Connection Error</h3>
-            <p>Please check your internet connection or verify the server.</p>
+            <p>Could not load icons. Try again.</p>
           </div>
         `;
+        if (err instanceof Error) searchResults.querySelector('.empty-state p').textContent = err.message;
         setStatus('Error loading icons');
       } finally {
         if (searchId === activeSearchId) isLoading = false;
@@ -1667,6 +1608,9 @@
             nameEl.style.textDecoration = 'none';
           });
           header.addEventListener('click', () => {
+            if (!Array.from(libraryFilter.options).some(option => option.value === key)) {
+              appendLibraryOption(libraryFilter, key, group.name);
+            }
             libraryFilter.value = key;
             performSearch();
           });
@@ -1801,6 +1745,10 @@
         if (!pending) return;
         clearTimeout(pending.timeout);
         pendingApiRequests.delete(message.requestId);
+        if (!message.ok) {
+          pending.reject(new Error(message.payload && message.payload.error || 'Could not load icons.'));
+          return;
+        }
 
         pending.resolve({
           ok: Boolean(message.ok),

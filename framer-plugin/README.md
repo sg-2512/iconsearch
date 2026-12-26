@@ -19,11 +19,11 @@ npm run pack
 npm run pack:review
 ```
 
-The plugin uses the production IconSearch API at `https://iconsearch.info` and does not bundle an offline icon database.
+The plugin uses the production IconSearch API at `https://www.iconsearch.info` and does not bundle an offline icon database.
 
 ## Security And Remote Data
 
-The plugin only sends authentication and icon search requests to `https://iconsearch.info`. SVG retrieval is restricted to trusted HTTPS origins: `https://iconsearch.info`, `https://api.iconify.design`, and `https://cdn.jsdelivr.net`. It does not read or upload Framer project contents, canvas nodes, editor data, or screenshots.
+The plugin only sends authentication and icon search requests to `https://www.iconsearch.info`. SVG retrieval is restricted to trusted HTTPS origins: `https://www.iconsearch.info`, `https://api.iconify.design`, and `https://cdn.jsdelivr.net`. It does not read or upload Framer project contents, canvas nodes, editor data, or screenshots.
 
 See `SECURITY_REVIEW.md` for the full endpoint and local storage review notes.
 

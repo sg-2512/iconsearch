@@ -26,6 +26,10 @@ export async function getSession(): Promise<StoredSession | undefined> {
     return { token: process.env.ICONSEARCH_TOKEN, savedAt: new Date().toISOString() }
   }
 
+  return getStoredSession()
+}
+
+export async function getStoredSession(): Promise<StoredSession | undefined> {
   try {
     const sessionPath = getSessionPath()
     const info = await lstat(sessionPath)

@@ -14,7 +14,9 @@ export function OPTIONS() {
 }
 
 export async function GET(request: Request) {
-  const session = await readExtensionSession(request)
+  const started = performance.now()
+  const session = await readExtensionSession(request, { includeEmail: false })
+  const authenticated = performance.now()
   if (!session) {
     return publicJson({ error: 'A valid IconSearch extension session is required.' }, { status: 401 })
   }
@@ -54,13 +56,16 @@ export async function GET(request: Request) {
   delete catalogStats.iconifyCollections
   catalogStats.sourceSets = ICON_SOURCE_SET_COUNT
 
-  return publicJson({
+  const result = {
     ...payload,
     icons: Array.isArray(payload.icons)
       ? payload.icons.map((icon) => (isRecord(icon) ? enrichExtensionIcon(icon, request.url) : icon))
       : [],
     facets,
     catalogStats,
+  }
+  return publicJson(result, {
+    headers: { 'Server-Timing': `auth;dur=${(authenticated - started).toFixed(1)}, catalog;dur=${(performance.now() - authenticated).toFixed(1)}` },
   })
 }
 

@@ -20,7 +20,15 @@ const buildResult = await build({
   logLevel: "silent",
 });
 const moduleUrl = `data:text/javascript;base64,${Buffer.from(buildResult.outputFiles[0].text).toString("base64")}`;
-const { sanitizeSvg, styleSvg } = await import(moduleUrl);
+const { getIconSvgUrl, normalizeHttpsUrl, sanitizeSvg, styleSvg } = await import(moduleUrl);
+
+assert.equal(normalizeHttpsUrl("/api/svg/lucide/home"), "https://www.iconsearch.info/api/svg/lucide/home");
+assert.equal(normalizeHttpsUrl("https://iconsearch.info/api/svg/lucide/home"), "https://www.iconsearch.info/api/svg/lucide/home");
+assert.equal(normalizeHttpsUrl("https://cdn.iconsearch.info/example.svg"), "https://cdn.iconsearch.info/example.svg");
+assert.equal(normalizeHttpsUrl("//other.example/icon.svg"), "");
+assert.equal(normalizeHttpsUrl("https://user@www.iconsearch.info/icon.svg"), "");
+assert.equal(getIconSvgUrl("tabler", "arrow-ramp-left2", "/api/svg/tabler/arrow-ramp-left2"), "https://www.iconsearch.info/api/svg/tabler/arrow-ramp-left-2");
+assert.equal(getIconSvgUrl("tabler-icons", "chart-scatter3d", "/api/svg/tabler/chart-scatter3d"), "https://www.iconsearch.info/api/svg/tabler/chart-scatter-3d");
 
 const hostileMarkup = `
   <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 24 24">
