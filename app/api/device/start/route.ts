@@ -23,9 +23,27 @@ export async function POST(request: Request) {
   const admin = createSupabaseAdminClient()
   if (!admin) return unavailable()
 
-  const body = await request.json().catch(() => null)
-  const product = parseExtensionProduct(body?.product)
-  if (!product) return publicJson({ error: 'Invalid integration product.' }, { status: 400 })
+  let body: Record<string, unknown>
+  try {
+    const parsed = await request.json()
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return publicJson({ error: 'Invalid JSON body.' }, { status: 400 })
+    }
+    body = parsed as Record<string, unknown>
+  } catch {
+    return publicJson({ error: 'Invalid JSON body.' }, { status: 400 })
+  }
+
+  const product = parseExtensionProduct(body.product)
+  if (!product) {
+    return publicJson(
+      {
+        error:
+          'Product must be vscode, figma, chrome, framer, raycast, mcp, jetbrains, storybook, canva, tailwind, webflow, adobe, wordpress, penpot, sketch, or obsidian.',
+      },
+      { status: 400 }
+    )
+  }
 
   try {
     // Keep the Webflow prefixes and the polling-code shape used by installed clients.
@@ -35,7 +53,10 @@ export async function POST(request: Request) {
       p_device_code_hash: hashOpaqueToken(deviceCode),
       p_browser_code_hash: hashOpaqueToken(userCode),
       p_product: product,
-      p_client_name: typeof body.clientName === 'string' ? body.clientName.trim().slice(0, 80) || 'IconSearch' : 'IconSearch',
+      p_client_name:
+        typeof body.clientName === 'string'
+          ? body.clientName.trim().slice(0, 80) || 'IconSearch'
+          : 'IconSearch',
       p_fingerprint: getRequestFingerprint(request),
       p_limit: getTrustedClientIp(request) ? 30 : 200,
     })
