@@ -275,7 +275,12 @@ function authErrorMessage(error: unknown): string {
   if (error && typeof error === "object") {
     const details = error as Record<string, unknown>;
     const message = stringFrom(details.message) || stringFrom(details.details) || stringFrom(details.error);
-    if (message) return message;
+    if (message) {
+      if (/PERMISSION_DENIED/i.test(message)) {
+        return "Google denied the add-on storage request. If you have multiple Google accounts signed in, reopen this Slides file in an Incognito window signed in only to the account that owns this test add-on, then try again.";
+      }
+      return message;
+    }
   }
   return "Sign-in could not finish. Check the Google authorization prompt, then reopen IconSearch.";
 }
