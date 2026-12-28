@@ -2,6 +2,7 @@ import {
   DEVICE_CODE_TTL_MS,
   DEVICE_POLL_INTERVAL_SECONDS,
   WEBFLOW_DEVICE_CODE_PREFIX,
+  getErrorText,
   getRequestFingerprint,
   getTrustedClientIp,
   hashOpaqueToken,
@@ -21,7 +22,10 @@ export function OPTIONS() {
 
 export async function POST(request: Request) {
   const admin = createSupabaseAdminClient()
-  if (!admin) return unavailable()
+  if (!admin) {
+    console.error('[device-start] Supabase admin configuration is missing.')
+    return publicJson({ error: 'Extension sign-in is not configured on the server.' }, { status: 503 })
+  }
 
   let body: Record<string, unknown>
   try {
@@ -60,7 +64,10 @@ export async function POST(request: Request) {
       p_fingerprint: getRequestFingerprint(request),
       p_limit: getTrustedClientIp(request) ? 30 : 200,
     })
-    if (error) return unavailable()
+    if (error) {
+      console.error('[device-start] issue_device_pairing failed:', getErrorText(error))
+      return unavailable()
+    }
     if (issued !== true) {
       return publicJson({ error: 'Too many sign-in attempts. Try again shortly.' }, {
         status: 429, headers: { 'Retry-After': String(DEVICE_CODE_TTL_MS / 1000) },
@@ -78,7 +85,8 @@ export async function POST(request: Request) {
       expiresIn: DEVICE_CODE_TTL_MS / 1000,
       interval: DEVICE_POLL_INTERVAL_SECONDS,
     })
-  } catch {
+  } catch (error) {
+    console.error('[device-start] failed:', getErrorText(error))
     return unavailable()
   }
 }

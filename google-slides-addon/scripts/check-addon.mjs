@@ -53,6 +53,7 @@ expect(source.includes("sanitizeSvg"), "Client must sanitize remote SVG markup."
 expect(source.includes("google?.script?.run"), "Client must use the Apps Script bridge.");
 expect(!source.includes("https://iconsearch.info/api/icons"), "Client must not use the unauthenticated public search endpoint.");
 expect(sidebar.includes("data:image/png;base64,"), "Built sidebar must inline the logo.");
+expect(!sidebar.includes('class="auth-mark"'), "Sign-in card must not repeat a second logo.");
 expect(!sidebar.includes('type="module"'), "Built sidebar must not rely on module scripts.");
 expect(!sidebar.includes('/src/') && !sidebar.includes('/assets/'), "Built sidebar contains local asset references.");
 
