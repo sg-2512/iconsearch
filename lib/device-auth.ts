@@ -23,6 +23,7 @@ export type ExtensionProduct =
   | 'adobe'
   | 'wordpress'
   | 'penpot'
+  | 'google-slides'
   | 'sketch'
   | 'obsidian'
 
@@ -41,6 +42,7 @@ export function parseExtensionProduct(value: unknown): ExtensionProduct | null {
     value === 'adobe' ||
     value === 'wordpress' ||
     value === 'penpot' ||
+    value === 'google-slides' ||
     value === 'sketch' ||
     value === 'obsidian'
     ? value

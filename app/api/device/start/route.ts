@@ -39,7 +39,7 @@ export async function POST(request: Request) {
     return publicJson(
       {
         error:
-          'Product must be vscode, figma, chrome, framer, raycast, mcp, jetbrains, storybook, canva, tailwind, webflow, adobe, wordpress, penpot, sketch, or obsidian.',
+          'Product must be vscode, figma, chrome, framer, raycast, mcp, jetbrains, storybook, canva, tailwind, webflow, adobe, wordpress, penpot, google-slides, sketch, or obsidian.',
       },
       { status: 400 }
     )

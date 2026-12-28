@@ -1,6 +1,8 @@
 import { isSafeHex, normalizeHttpsUrl, sanitizeSvg, styleSvg } from "./svg";
 
-const SEARCH_ENDPOINT = "https://iconsearch.info/api/icons";
+const API_BASE = "https://www.iconsearch.info";
+const PRODUCT = "google-slides";
+const SEARCH_ENDPOINT = `${API_BASE}/api/extension/icon-search`;
 const DEFAULT_QUERY = "arrow";
 const SEARCH_LIMIT = 36;
 
@@ -61,6 +63,9 @@ type AppsScriptRunner = {
   withSuccessHandler(handler: (result: InsertResult) => void): AppsScriptRunner;
   withFailureHandler(handler: (error: AppsScriptError) => void): AppsScriptRunner;
   insertIcon(payload: InsertPayload): void;
+  getSessionToken(): void;
+  saveSessionToken(token: string): void;
+  clearSessionToken(): void;
 };
 
 declare global {
@@ -71,6 +76,8 @@ declare global {
 
 const state = {
   addonReady: Boolean(window.google?.script?.run),
+  sessionToken: "",
+  connecting: false,
   icons: [] as IconSearchIcon[],
   selectedId: "",
   query: DEFAULT_QUERY,
@@ -90,6 +97,12 @@ const state = {
 };
 
 const elements = {
+  authScreen: requiredElement<HTMLElement>("authScreen"),
+  appMain: requiredElement<HTMLElement>("appMain"),
+  connectButton: requiredElement<HTMLButtonElement>("connectButton"),
+  approvalLink: requiredElement<HTMLAnchorElement>("approvalLink"),
+  authStatus: requiredElement<HTMLElement>("authStatus"),
+  disconnectButton: requiredElement<HTMLButtonElement>("disconnectButton"),
   runtimeBadge: requiredElement<HTMLSpanElement>("runtimeBadge"),
   searchInput: requiredElement<HTMLInputElement>("searchInput"),
   librarySelect: requiredElement<HTMLSelectElement>("librarySelect"),
@@ -115,14 +128,181 @@ void boot();
 async function boot(): Promise<void> {
   hydrateControls();
   bindEvents();
-  renderLoading();
-  elements.runtimeBadge.textContent = state.addonReady ? "Slides live" : "Browser preview";
-  elements.runtimeBadge.classList.toggle("is-live", state.addonReady);
-  setStatus(
-    state.addonReady ? "Ready to insert into the current slide." : "Preview mode. Open the add-on in Google Slides to insert icons.",
-    state.addonReady ? "success" : "",
-  );
+  elements.runtimeBadge.textContent = state.addonReady ? "Account required" : "Slides only";
+  elements.runtimeBadge.classList.toggle("is-live", false);
+  if (!state.addonReady) {
+    showAuth("Open IconSearch from Extensions inside Google Slides to connect your account.");
+    elements.connectButton.disabled = true;
+    return;
+  }
+
+  elements.authStatus.textContent = "Checking your IconSearch account…";
+  try {
+    state.sessionToken = await loadSessionToken();
+  } catch {
+    showAuth("Could not read the saved connection. Reconnect your IconSearch account.", true);
+    return;
+  }
+
+  if (!state.sessionToken) {
+    showAuth("A free IconSearch account is required to search and insert icons.");
+    return;
+  }
+
+  showApp();
   await searchIcons();
+}
+
+function showAuth(message: string, isError = false): void {
+  elements.authScreen.hidden = false;
+  elements.appMain.hidden = true;
+  elements.statusBar.hidden = true;
+  elements.disconnectButton.hidden = true;
+  elements.approvalLink.hidden = true;
+  elements.approvalLink.removeAttribute("href");
+  elements.authStatus.textContent = message;
+  elements.authStatus.classList.toggle("is-error", isError);
+  elements.connectButton.disabled = !state.addonReady || state.connecting;
+  elements.connectButton.textContent = state.connecting ? "Connecting…" : "Sign in to IconSearch";
+}
+
+function showApp(): void {
+  elements.authScreen.hidden = true;
+  elements.appMain.hidden = false;
+  elements.statusBar.hidden = false;
+  elements.disconnectButton.hidden = false;
+  elements.runtimeBadge.textContent = "Connected";
+  elements.runtimeBadge.classList.add("is-live");
+  renderLoading();
+  setStatus("Connected to IconSearch. Search and choose an icon to insert.", "success");
+}
+
+async function connectAccount(): Promise<void> {
+  if (!state.addonReady || state.connecting) return;
+  state.connecting = true;
+  elements.connectButton.disabled = true;
+  elements.connectButton.textContent = "Starting sign-in…";
+  elements.approvalLink.hidden = true;
+  elements.authStatus.classList.remove("is-error");
+  elements.authStatus.textContent = "Preparing a secure one-time connection…";
+
+  try {
+    const start = await postDevice("start", { product: PRODUCT, clientName: "Google Slides" });
+    if (!start.response.ok) throw new Error(deviceError(start.payload, "Could not start sign-in."));
+    const body = asRecord(start.payload);
+    const deviceCode = stringFrom(body.deviceCode);
+    const userCode = stringFrom(body.userCode);
+    const expiresIn = numberFrom(body.expiresIn, 0);
+    const interval = Math.max(1, numberFrom(body.interval, 3));
+    if (!/^[A-Za-z0-9_-]{43}$/.test(deviceCode) || !/^icu_[A-Za-z0-9_-]{22}$/.test(userCode) || expiresIn <= 0) {
+      throw new Error("IconSearch returned an invalid sign-in request. Please try again.");
+    }
+
+    const approvalUrl = new URL("/connect", API_BASE);
+    approvalUrl.searchParams.set("product", PRODUCT);
+    approvalUrl.searchParams.set("userCode", userCode);
+    elements.approvalLink.href = approvalUrl.toString();
+    elements.approvalLink.hidden = false;
+    elements.authStatus.textContent = "Open the approval link, sign in to IconSearch, and approve Google Slides. Then return here.";
+
+    const deadline = Date.now() + expiresIn * 1000;
+    while (Date.now() < deadline) {
+      await wait(interval * 1000);
+      const result = await postDevice("status", { deviceCode });
+      if (result.response.status === 410) throw new Error("This sign-in request expired. Start again to get a new one.");
+      if (!result.response.ok) throw new Error(deviceError(result.payload, "Could not check sign-in status."));
+      const statusBody = asRecord(result.payload);
+      if (statusBody.status === "pending") continue;
+      const access = asRecord(statusBody.access);
+      const token = stringFrom(statusBody.token);
+      if (statusBody.status !== "authorized" || access.product !== PRODUCT || !token) {
+        throw new Error("IconSearch could not confirm this account connection. Please try again.");
+      }
+
+      await saveSessionToken(token);
+      state.sessionToken = token;
+      state.connecting = false;
+      elements.approvalLink.hidden = true;
+      showApp();
+      await searchIcons();
+      return;
+    }
+    throw new Error("The sign-in request expired. Start again to get a new one.");
+  } catch (error) {
+    showAuth(error instanceof Error ? error.message : "Sign-in failed. Please try again.", true);
+  } finally {
+    state.connecting = false;
+    if (elements.authScreen.hidden === false) {
+      elements.connectButton.disabled = !state.addonReady;
+      elements.connectButton.textContent = "Sign in to IconSearch";
+    }
+  }
+}
+
+async function disconnectAccount(): Promise<void> {
+  const token = state.sessionToken;
+  state.sessionToken = "";
+  state.searchController?.abort();
+  try {
+    await fetch(`${API_BASE}/api/device/revoke`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "x-iconsearch-product": PRODUCT },
+    });
+  } catch {
+    // Clearing local access still signs this Slides user out if revocation is offline.
+  }
+  await clearStoredSession();
+  showAuth("You’re signed out of IconSearch in Google Slides.");
+}
+
+async function postDevice(action: "start" | "status", body: Record<string, unknown>): Promise<{ response: Response; payload: unknown }> {
+  const response = await fetch(`${API_BASE}/api/device/${action}`, {
+    method: "POST",
+    headers: { accept: "application/json", "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const payload = await response.json().catch(() => ({}));
+  return { response, payload };
+}
+
+function deviceError(payload: unknown, fallback: string): string {
+  const message = stringFrom(asRecord(payload).error);
+  return message || fallback;
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return typeof value === "object" && value !== null ? value as Record<string, unknown> : {};
+}
+
+function wait(milliseconds: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
+}
+
+function loadSessionToken(): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const runner = window.google?.script?.run;
+    if (!runner) return resolve("");
+    runner
+      .withSuccessHandler((token) => resolve(stringFrom(token)))
+      .withFailureHandler(reject)
+      .getSessionToken();
+  });
+}
+
+function saveSessionToken(token: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const runner = window.google?.script?.run;
+    if (!runner) return reject(new Error("Open IconSearch inside Google Slides to save your account connection."));
+    runner.withSuccessHandler(() => resolve()).withFailureHandler(reject).saveSessionToken(token);
+  });
+}
+
+function clearStoredSession(): Promise<void> {
+  return new Promise((resolve) => {
+    const runner = window.google?.script?.run;
+    if (!runner) return resolve();
+    runner.withSuccessHandler(() => resolve()).withFailureHandler(() => resolve()).clearSessionToken();
+  });
 }
 
 function hydrateControls(): void {
@@ -155,6 +335,8 @@ function fillSelect(
 }
 
 function bindEvents(): void {
+  elements.connectButton.addEventListener("click", () => void connectAccount());
+  elements.disconnectButton.addEventListener("click", () => void disconnectAccount());
   elements.searchInput.addEventListener("input", () => {
     state.query = elements.searchInput.value.trim();
     scheduleSearch();
@@ -230,6 +412,7 @@ function scheduleSearch(): void {
 }
 
 async function searchIcons(): Promise<void> {
+  if (!state.sessionToken) return;
   state.searchController?.abort();
   const controller = new AbortController();
   state.searchController = controller;
@@ -246,9 +429,19 @@ async function searchIcons(): Promise<void> {
 
   try {
     const response = await fetch(url.toString(), {
-      headers: { accept: "application/json" },
+      headers: {
+        accept: "application/json",
+        authorization: `Bearer ${state.sessionToken}`,
+        "x-iconsearch-product": PRODUCT,
+      },
       signal: controller.signal,
     });
+    if (response.status === 401 || response.status === 403) {
+      await clearStoredSession();
+      state.sessionToken = "";
+      showAuth("Your IconSearch connection expired. Sign in again to continue.", true);
+      return;
+    }
     if (!response.ok) throw new Error(`IconSearch returned ${response.status}.`);
     const payload = await response.json() as SearchPayload;
     const rawIcons = Array.isArray(payload.icons) ? payload.icons : [];
@@ -261,7 +454,12 @@ async function searchIcons(): Promise<void> {
     if (controller.signal.aborted) return;
     state.icons = [];
     state.total = 0;
-    setStatus(error instanceof Error ? error.message : "Could not search IconSearch.", "error");
+    setStatus(
+      error instanceof TypeError
+        ? "Could not reach IconSearch. Check your connection and try again."
+        : error instanceof Error ? error.message : "Could not search IconSearch.",
+      "error",
+    );
   } finally {
     if (!controller.signal.aborted) {
       state.loading = false;

@@ -13,7 +13,7 @@
 - App name: `IconSearch for Google Slides`.
 - Category and host: productivity/design; Google Slides.
 - Use accurate screenshots captured from the 300 px sidebar in a real presentation.
-- State that icon search calls `https://iconsearch.info/api/icons` and SVG asset URLs returned by that service.
+- State that icon search requires an IconSearch account and calls the authenticated `https://www.iconsearch.info/api/extension/icon-search` endpoint; SVG asset URLs are fetched from the IconSearch site.
 - State that icons are converted locally in the sidebar and only the final PNG is sent to Apps Script for insertion.
 - Link `https://iconsearch.info/privacy-policy`, `https://iconsearch.info/terms`, and the support contact.
 - Do not claim drag-and-drop; use the documented Insert action in screenshots and copy.

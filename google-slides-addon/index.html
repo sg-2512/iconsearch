@@ -13,10 +13,26 @@
           <img src="/assets/iconsearch-logo-128.png" width="26" height="26" alt="" />
           <div><strong>IconSearch</strong><span>Google Slides</span></div>
         </div>
-        <span class="runtime-badge" id="runtimeBadge">Starting</span>
+        <div class="header-actions">
+          <span class="runtime-badge" id="runtimeBadge">Starting</span>
+          <button class="text-button" id="disconnectButton" type="button" hidden>Sign out</button>
+        </div>
       </header>
 
-      <main>
+      <section class="auth-screen" id="authScreen" aria-labelledby="authTitle">
+        <div class="auth-card">
+          <div class="auth-mark" aria-hidden="true">IS</div>
+          <p class="eyebrow">GOOGLE SLIDES ADD-ON</p>
+          <h1 id="authTitle">Connect your IconSearch account</h1>
+          <p class="auth-copy">Sign in to search the live icon catalog and add editable artwork to your slides.</p>
+          <button class="primary-button" id="connectButton" type="button">Sign in to IconSearch</button>
+          <a class="approval-link" id="approvalLink" target="_blank" rel="noopener noreferrer" hidden>Continue in your browser to approve</a>
+          <p class="auth-status" id="authStatus" role="status">A free IconSearch account is required.</p>
+          <a class="account-link" href="https://www.iconsearch.info/" target="_blank" rel="noopener noreferrer">Create a free account</a>
+        </div>
+      </section>
+
+      <main id="appMain" hidden>
         <section class="search-tools" aria-label="Icon search">
           <label class="search-field">
             <input id="searchInput" type="search" autocomplete="off" spellcheck="false" aria-label="Search icons" placeholder="Search icons" />
@@ -33,10 +49,16 @@
           </label>
         </section>
 
-        <section class="selected-panel" aria-label="Selected icon">
+        <section class="results-section" aria-label="Search results">
+          <div class="results-heading"><strong>Results</strong><span id="resultCount">Searching...</span></div>
+          <div class="loading-line" id="loadingLine" aria-hidden="true"></div>
+          <div class="results-grid" id="resultsGrid" aria-live="polite" aria-busy="true"></div>
+        </section>
+
+        <section class="selected-panel" aria-label="Selected icon and insertion settings">
           <div class="selected-summary">
             <img class="selected-preview is-pending" id="selectedPreview" alt="" aria-hidden="true" />
-            <div><small>Selected</small><strong id="selectedName">Loading icons</strong><span id="selectedDetails">Live catalog</span></div>
+            <div><small>SELECTED ICON</small><strong id="selectedName">Loading icons</strong><span id="selectedDetails">Live catalog</span></div>
           </div>
           <label class="range-control">
             <span>Size</span>
@@ -56,15 +78,9 @@
           </div>
           <button class="insert-button" id="insertButton" type="button" disabled><span aria-hidden="true">+</span> Insert into slide</button>
         </section>
-
-        <section class="results-section" aria-label="Search results">
-          <div class="results-heading"><strong>Results</strong><span id="resultCount">Searching...</span></div>
-          <div class="loading-line" id="loadingLine" aria-hidden="true"></div>
-          <div class="results-grid" id="resultsGrid" aria-live="polite" aria-busy="true"></div>
-        </section>
       </main>
 
-      <footer id="statusBar" role="status">Connecting to the icon catalog...</footer>
+      <footer id="statusBar" role="status" hidden>Connecting to the icon catalog...</footer>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

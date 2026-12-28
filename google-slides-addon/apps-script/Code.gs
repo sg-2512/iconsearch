@@ -24,6 +24,21 @@ function showSidebar() {
   SlidesApp.getUi().showSidebar(output);
 }
 
+function getSessionToken() {
+  return PropertiesService.getUserProperties().getProperty("ICONSEARCH_SESSION_TOKEN") || "";
+}
+
+function saveSessionToken(token) {
+  if (typeof token !== "string" || !/^[A-Za-z0-9_-]{64}$/.test(token)) {
+    throw new Error("The IconSearch session was invalid. Please sign in again.");
+  }
+  PropertiesService.getUserProperties().setProperty("ICONSEARCH_SESSION_TOKEN", token);
+}
+
+function clearSessionToken() {
+  PropertiesService.getUserProperties().deleteProperty("ICONSEARCH_SESSION_TOKEN");
+}
+
 function insertIcon(payload) {
   if (!payload || Object.prototype.toString.call(payload) !== "[object Object]") {
     throw new Error("Icon data is missing or invalid.");

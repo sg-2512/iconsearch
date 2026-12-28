@@ -26,6 +26,7 @@ type Entitlement = {
     | 'webflow'
     | 'adobe'
     | 'penpot'
+    | 'google-slides'
     | 'sketch'
     | 'obsidian'
   tier: 'free' | 'founder'
@@ -41,6 +42,7 @@ const products = [
   { id: 'webflow', label: 'Webflow extension' },
   { id: 'adobe', label: 'Adobe Express plugin' },
   { id: 'penpot', label: 'Penpot plugin' },
+  { id: 'google-slides', label: 'Google Slides add-on' },
   { id: 'sketch', label: 'Sketch plugin' },
   { id: 'obsidian', label: 'Obsidian plugin' },
   { id: 'raycast', label: 'Raycast extension' },

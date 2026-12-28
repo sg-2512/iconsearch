@@ -6,11 +6,15 @@ import { describe, expect, it, vi } from "vitest";
 type AppsScriptContext = {
   assertPngSignature(bytes: number[]): void;
   calculatePlacement(position: string, size: number, width: number, height: number): { left: number; size: number; top: number };
+  getSessionToken(): string;
+  saveSessionToken(token: string): void;
+  clearSessionToken(): void;
   insertIcon(payload: Record<string, unknown>): { name: string; objectId: string; position: string; size: number };
 };
 
 function createContext() {
   const inserted = { args: [] as unknown[], description: "", selected: false, title: "" };
+  const userProperties = new Map<string, string>();
   const image = {
     getObjectId: () => "image-1",
     select: () => { inserted.selected = true; },
@@ -25,6 +29,13 @@ function createContext() {
   };
   const sandbox = {
     HtmlService: {},
+    PropertiesService: {
+      getUserProperties: () => ({
+        getProperty: (key: string) => userProperties.get(key) || null,
+        setProperty: (key: string, value: string) => { userProperties.set(key, value); },
+        deleteProperty: (key: string) => { userProperties.delete(key); },
+      }),
+    },
     SlidesApp: {
       PageType: { SLIDE: "SLIDE" },
       getActivePresentation: () => ({
@@ -73,5 +84,16 @@ describe("Apps Script insertion boundary", () => {
     expect(inserted.title).toBe("Arrow Right icon");
     expect(inserted.description).toContain("Lucide Icons");
     expect(inserted.selected).toBe(true);
+  });
+
+  it("stores the account session per user and rejects malformed tokens", () => {
+    const { context } = createContext();
+    const token = "A".repeat(64);
+    expect(context.getSessionToken()).toBe("");
+    expect(() => context.saveSessionToken("not-a-session")).toThrow("session was invalid");
+    context.saveSessionToken(token);
+    expect(context.getSessionToken()).toBe(token);
+    context.clearSessionToken();
+    expect(context.getSessionToken()).toBe("");
   });
 });

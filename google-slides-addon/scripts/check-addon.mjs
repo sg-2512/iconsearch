@@ -44,10 +44,14 @@ expect(server.includes("insertImage(blob"), "Server must insert a local PNG blob
 expect(server.includes("setTitle") && server.includes("setDescription"), "Inserted images must receive accessible metadata.");
 expect(!/UrlFetchApp|fetch\s*\(/.test(server), "Apps Script server must not fetch external URLs.");
 
-expect(source.includes("https://iconsearch.info/api/icons"), "Client must use the public IconSearch API.");
+expect(source.includes("/api/extension/icon-search"), "Client must use the authenticated IconSearch API.");
+expect(source.includes('postDevice("start"') && source.includes('postDevice("status"'), "Client must implement account pairing.");
+expect(source.includes('"x-iconsearch-product": PRODUCT'), "Client must bind authenticated requests to Google Slides.");
+expect(server.includes("PropertiesService.getUserProperties()"), "Account session must be stored per Apps Script user.");
+expect(server.includes("saveSessionToken") && server.includes("clearSessionToken"), "Client must support clearing account sessions.");
 expect(source.includes("sanitizeSvg"), "Client must sanitize remote SVG markup.");
 expect(source.includes("google?.script?.run"), "Client must use the Apps Script bridge.");
-expect(!/authorization|bearer\s|api[_-]?key|access[_-]?token/i.test(source), "Client must not contain account or token flows.");
+expect(!source.includes("https://iconsearch.info/api/icons"), "Client must not use the unauthenticated public search endpoint.");
 expect(sidebar.includes("data:image/png;base64,"), "Built sidebar must inline the logo.");
 expect(!sidebar.includes('type="module"'), "Built sidebar must not rely on module scripts.");
 expect(!sidebar.includes('/src/') && !sidebar.includes('/assets/'), "Built sidebar contains local asset references.");

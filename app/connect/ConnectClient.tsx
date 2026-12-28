@@ -36,6 +36,7 @@ const productNames: Record<string, string> = {
   adobe: 'Adobe Express plugin',
   wordpress: 'WordPress plugin',
   penpot: 'Penpot plugin',
+  'google-slides': 'Google Slides add-on',
   sketch: 'Sketch plugin',
   obsidian: 'Obsidian plugin',
 }
@@ -55,6 +56,7 @@ const productShortNames: Record<string, string> = {
   adobe: 'Adobe Express',
   wordpress: 'WordPress',
   penpot: 'Penpot',
+  'google-slides': 'Google Slides',
   sketch: 'Sketch',
   obsidian: 'Obsidian',
 }
