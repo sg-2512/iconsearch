@@ -29,9 +29,10 @@ const server = contents.get("apps-script/Code.gs");
 const sidebar = contents.get("dist/Sidebar.html");
 const claspExample = JSON.parse(contents.get(".clasp.json.example"));
 
-expect(scopes.length === 2, "Manifest must contain exactly two OAuth scopes.");
+expect(scopes.length === 3, "Manifest must contain exactly three OAuth scopes.");
 expect(scopes.includes("https://www.googleapis.com/auth/presentations.currentonly"), "Manifest must request presentations.currentonly.");
 expect(scopes.includes("https://www.googleapis.com/auth/script.container.ui"), "Manifest must request script.container.ui.");
+expect(scopes.includes("https://www.googleapis.com/auth/script.storage"), "Manifest must request script.storage for per-user session storage.");
 expect(!scopes.includes("https://www.googleapis.com/auth/presentations"), "Manifest must not request the broad presentations scope.");
 expect(!scopes.some((scope) => /drive|external_request|userinfo|openid/i.test(scope)), "Manifest contains a broad or unrelated OAuth scope.");
 expect(!Object.hasOwn(manifest, "urlFetchWhitelist"), "Manifest must not enable Apps Script URL fetching.");

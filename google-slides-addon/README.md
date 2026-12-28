@@ -31,7 +31,7 @@ Open `http://localhost:3008`. Search and styling work in browser preview mode; i
 3. Run `npm run login`, `npm run verify`, and `npm run push`.
 4. In the Apps Script editor, choose **Deploy > Test deployments**.
 5. Enable **Editor add-on**, select **Latest Code**, choose a Google Slides test presentation, and save the test.
-6. Open that presentation and authorize the two requested Google scopes, then use **Extensions > IconSearch > Open IconSearch**.
+6. Open that presentation and authorize the three requested Google scopes, including per-user storage for the revocable IconSearch session, then use **Extensions > IconSearch > Open IconSearch**.
 7. In the sidebar, choose **Sign in to IconSearch**, open the approval link, sign in to the IconSearch account, and approve the Google Slides connection. Return to Slides; the add-on completes the connection automatically.
 8. Search, change filters, color, size, and placement, then insert onto several slide layouts and custom page sizes. Use **Sign out** in the sidebar to revoke the session.
 

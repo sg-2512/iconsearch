@@ -229,7 +229,7 @@ async function connectAccount(): Promise<void> {
     }
     throw new Error("The sign-in request expired. Start again to get a new one.");
   } catch (error) {
-    showAuth(error instanceof Error ? error.message : "Sign-in failed. Please try again.", true);
+    showAuth(authErrorMessage(error), true);
   } finally {
     state.connecting = false;
     if (elements.authScreen.hidden === false) {
@@ -268,6 +268,16 @@ async function postDevice(action: "start" | "status", body: Record<string, unkno
 function deviceError(payload: unknown, fallback: string): string {
   const message = stringFrom(asRecord(payload).error);
   return message || fallback;
+}
+
+function authErrorMessage(error: unknown): string {
+  if (typeof error === "string" && error.trim()) return error.trim();
+  if (error && typeof error === "object") {
+    const details = error as Record<string, unknown>;
+    const message = stringFrom(details.message) || stringFrom(details.details) || stringFrom(details.error);
+    if (message) return message;
+  }
+  return "Sign-in could not finish. Check the Google authorization prompt, then reopen IconSearch.";
 }
 
 function asRecord(value: unknown): Record<string, unknown> {
